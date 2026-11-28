@@ -2,7 +2,6 @@ package blockchain
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/gob"
 	"fmt"
 	"time"
@@ -28,15 +27,14 @@ func NewBlock(transactions []*Transaction, prevBlockHash []byte) *Block {
 }
 
 func (block *Block) HashTransactions() []byte {
-	var txHashes [][]byte
-	var txHash [32]byte
-
+	var transactions [][]byte
 	for _, tx := range block.Transactions {
-		txHashes = append(txHashes, tx.ID)
+		transactions = append(transactions, tx.Serialize())
 	}
-	txHash = sha256.Sum256(bytes.Join(txHashes, []byte{}))
 
-	return txHash[:]
+	merkleTree := newMerkleTree(transactions)
+
+	return merkleTree.root.data
 }
 
 func (block *Block) Serialize() ([]byte, error) {
