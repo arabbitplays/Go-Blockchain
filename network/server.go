@@ -2,6 +2,7 @@ package network
 
 import (
 	"bytes"
+	"encoding/gob"
 	"fmt"
 	"io"
 	"log"
@@ -10,23 +11,15 @@ import (
 
 const protocol = "tcp"
 
-type Client struct {
-	address string
-}
-
-func NewClient(address string) *Client {
-	return &Client{address}
-}
-
 type Request struct {
 	Command string
-	Data    []byte
+	Data    any
 }
 
 type Handler func([]byte) error
 
 type Server struct {
-	address  string
+	Address  string
 	handlers map[string]Handler
 	listener net.Listener
 }
@@ -42,7 +35,7 @@ func (server *Server) RegisterHandler(cmd string, handler Handler) {
 }
 
 func (server *Server) Start() {
-	ln, err := net.Listen(protocol, server.address)
+	ln, err := net.Listen(protocol, server.Address)
 	if err != nil {
 		log.Panic(err)
 	}
@@ -50,6 +43,7 @@ func (server *Server) Start() {
 }
 
 func (server *Server) Listen() {
+	fmt.Printf("Server listening on address %s\n", server.Address)
 	for {
 		conn, err := server.listener.Accept()
 		if err != nil {
@@ -63,16 +57,30 @@ func (server *Server) Stop() {
 	server.listener.Close()
 }
 
-func (server *Server) SendCommand(client *Client, request *Request) {
+func (server *Server) SendCommand(address string, request *Request) {
 	cmdBytes := commandToBytes(request.Command)
-	requestBytes := append(cmdBytes[:], request.Data...)
-	sendData(client, requestBytes)
+	encodedData := gobEncode(request.Data)
+	requestBytes := append(cmdBytes[:], encodedData...)
+	fmt.Printf("Sending command %s\n", request.Command)
+	sendData(address, requestBytes)
 }
 
-func sendData(client *Client, data []byte) error {
-	connection, err := net.Dial(protocol, client.address)
+func gobEncode(data any) []byte {
+	var buffer bytes.Buffer
+
+	enc := gob.NewEncoder(&buffer)
+	err := enc.Encode(data)
 	if err != nil {
-		return fmt.Errorf("Address '%s' is not available", client.address)
+		log.Panic(err)
+	}
+
+	return buffer.Bytes()
+}
+
+func sendData(address string, data []byte) error {
+	connection, err := net.Dial(protocol, address)
+	if err != nil {
+		return fmt.Errorf("Address '%s' is not available", address)
 	}
 	defer connection.Close()
 
@@ -104,6 +112,7 @@ func (server *Server) handleConnection(conn net.Conn) {
 		if handledCommand == command {
 			handler(data)
 			registered = true
+			fmt.Printf("Received command %s\n", command)
 		}
 	}
 

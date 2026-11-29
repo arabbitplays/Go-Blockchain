@@ -2,6 +2,7 @@ package blockchain
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -19,25 +20,18 @@ const blocksBucket = "blocks"
 const genesisCoinbaseData = "The Times 03/Jan/2009 Chancellor on brink of second bailout for banks"
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
-	var lastHash []byte
-
 	for _, tx := range transactions {
 		if tx.Verify(bc.FindReferencedTransactions(tx)) == false {
 			log.Panic("Transaction has invalid signature")
 		}
 	}
 
-	err := bc.db.View(func(tx *bolt.Tx) error {
-		b := tx.Bucket([]byte(blocksBucket))
-		lastHash = b.Get([]byte("l"))
-
-		return nil
-	})
+	lastBlock, err := bc.getLastBlock()
 	if err != nil {
 		return nil, err
 	}
 
-	newBlock := NewBlock(transactions, lastHash)
+	newBlock := NewBlock(transactions, lastBlock.Hash, lastBlock.Height+1)
 	return newBlock, nil
 }
 
@@ -62,8 +56,38 @@ func (bc *Blockchain) AddBlock(newBlock *Block) error {
 	return err
 }
 
+func (bc *Blockchain) getLastBlock() (*Block, error) {
+	var lastBlock *Block
+
+	err := bc.db.View(func(tx *bolt.Tx) error {
+		b := tx.Bucket([]byte(blocksBucket))
+		if b == nil {
+			return fmt.Errorf("bucket %q not found", blocksBucket)
+		}
+
+		lastHash := b.Get([]byte("l"))
+		if len(lastHash) == 0 {
+			return errors.New("last block hash not found")
+		}
+
+		blockData := b.Get(lastHash)
+		if len(blockData) == 0 {
+			return fmt.Errorf("block %x not found", lastHash)
+		}
+
+		var err error
+		lastBlock, err = DeserializeBlock(blockData)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return lastBlock, nil
+}
+
 func newGenesisBlock(coinbase *Transaction) *Block {
-	return NewBlock([]*Transaction{coinbase}, []byte{})
+	return NewBlock([]*Transaction{coinbase}, []byte{}, 0)
 }
 
 func Create(nodeID string, address string) *Blockchain {
@@ -156,6 +180,14 @@ func dbExists(dbFile string) bool {
 		return false
 	}
 	return true
+}
+
+func (bc *Blockchain) GetHeight() int {
+	lastBlock, err := bc.getLastBlock()
+	if err != nil {
+		return 0
+	}
+	return lastBlock.Height
 }
 
 func (bc *Blockchain) FindUTXO() map[string]TXOutputs {

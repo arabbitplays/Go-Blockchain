@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"example.com/blockchainApp/blockchain"
+	"example.com/blockchainApp/blockchain_network"
 )
 
 type CLI struct {
@@ -35,12 +36,6 @@ func (cli *CLI) validateArgs() {
 func (cli *CLI) Run() {
 	cli.validateArgs()
 
-	// nodeID := os.Getenv("NODE_ID")
-	// if nodeID == "" {
-	// 	fmt.Printf("NODE_ID env. var is not set!")
-	// 	os.Exit(1)
-	// }
-
 	getBalanceCmd := flag.NewFlagSet("getbalance", flag.ExitOnError)
 	createBlockchainCmd := flag.NewFlagSet("createblockchain", flag.ExitOnError)
 	createWalletCmd := flag.NewFlagSet("createwallet", flag.ExitOnError)
@@ -48,7 +43,7 @@ func (cli *CLI) Run() {
 	printChainCmd := flag.NewFlagSet("printchain", flag.ExitOnError)
 	reindexUTXOCmd := flag.NewFlagSet("reindexutxo", flag.ExitOnError)
 	sendCmd := flag.NewFlagSet("send", flag.ExitOnError)
-	// startNodeCmd := flag.NewFlagSet("startnode", flag.ExitOnError)
+	startNodeCmd := flag.NewFlagSet("startnode", flag.ExitOnError)
 
 	getBalanceAddress := getBalanceCmd.String("address", "", "The address to get balance for")
 	createBlockchainAddress := createBlockchainCmd.String("address", "", "The address to send genesis block reward to")
@@ -94,11 +89,11 @@ func (cli *CLI) Run() {
 		if err != nil {
 			log.Panic(err)
 		}
-	// case "startnode":
-	// 	err := startNodeCmd.Parse(os.Args[2:])
-	// 	if err != nil {
-	// 		log.Panic(err)
-	// 	}
+	case "startnode":
+		err := startNodeCmd.Parse(os.Args[2:])
+		if err != nil {
+			log.Panic(err)
+		}
 	default:
 		cli.printUsage()
 		os.Exit(1)
@@ -135,6 +130,10 @@ func (cli *CLI) Run() {
 
 	if sendCmd.Parsed() {
 		cli.send(*sendFrom, *sendTo, *sendAmount)
+	}
+
+	if startNodeCmd.Parsed() {
+		cli.startNode()
 	}
 }
 
@@ -211,4 +210,9 @@ func (cli *CLI) send(from string, to string, amount int) {
 	if err := client.Send(from, to, amount); err != nil {
 		log.Panic(err)
 	}
+}
+
+func (cli *CLI) startNode() {
+	node := blockchain_network.NewNode(cli.nodeID)
+	node.Run()
 }
