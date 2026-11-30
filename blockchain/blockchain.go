@@ -190,6 +190,22 @@ func (bc *Blockchain) GetHeight() int {
 	return lastBlock.Height
 }
 
+func (bc *Blockchain) GetBlockHashes() [][]byte {
+	var hashes [][]byte
+
+	iterator := bc.Iterator()
+	for {
+		block := iterator.Next()
+		hashes = append(hashes, block.Hash)
+
+		if len(block.PrevBlockHash) == 0 {
+			break
+		}
+	}
+
+	return hashes
+}
+
 func (bc *Blockchain) FindUTXO() map[string]TXOutputs {
 	iter := bc.Iterator()
 

@@ -24,6 +24,8 @@ func NewNode(nodeID string) *Node {
 	node := Node{nodeID, server, knownNodes, blockchain}
 
 	server.RegisterHandler(versionCmd, node.HandleVersionCommand)
+	server.RegisterHandler(getBlocksCmd, node.HandleGetBlocksCommand)
+	server.RegisterHandler(inventoryCmd, node.HandleInventoryCommand)
 
 	return &node
 }

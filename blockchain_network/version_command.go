@@ -36,7 +36,7 @@ func (node *Node) HandleVersionCommand(data []byte) error {
 
 	myBestHeight := node.blockchain.GetHeight()
 	if myBestHeight < payload.BestHeight {
-
+		node.SendGetBlocksCommand(payload.AddrFrom)
 	} else {
 		node.SendVersionCommand(payload.AddrFrom)
 	}
