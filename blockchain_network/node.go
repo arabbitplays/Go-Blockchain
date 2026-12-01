@@ -12,6 +12,9 @@ type Node struct {
 	server     *network.Server
 	knownNodes []string
 	blockchain *blockchain.Blockchain
+
+	blocksInTransit [][]byte
+	memPool         *blockchain.MemoryPool
 }
 
 func NewNode(nodeID string) *Node {
@@ -19,9 +22,9 @@ func NewNode(nodeID string) *Node {
 	server := network.NewServer(nodeAddress)
 
 	knownNodes := []string{"localhost:3000"}
-	blockchain := blockchain.Open(nodeID)
+	bc := blockchain.Open(nodeID)
 
-	node := Node{nodeID, server, knownNodes, blockchain}
+	node := Node{nodeID, server, knownNodes, bc, [][]byte{}, blockchain.NewMemoryPool()}
 
 	server.RegisterHandler(versionCmd, node.HandleVersionCommand)
 	server.RegisterHandler(getBlocksCmd, node.HandleGetBlocksCommand)

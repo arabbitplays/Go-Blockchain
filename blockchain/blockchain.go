@@ -56,6 +56,31 @@ func (bc *Blockchain) AddBlock(newBlock *Block) error {
 	return err
 }
 
+func (bc *Blockchain) GetBlock(hash []byte) (*Block, error) {
+	var block *Block
+
+	err := bc.db.View(func(tx *bolt.Tx) error {
+		b := tx.Bucket([]byte(blocksBucket))
+		if b == nil {
+			return fmt.Errorf("bucket %q not found", blocksBucket)
+		}
+
+		blockData := b.Get(hash)
+		if len(blockData) == 0 {
+			return fmt.Errorf("block %x not found", hash)
+		}
+
+		var err error
+		block, err = DeserializeBlock(blockData)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return block, nil
+}
+
 func (bc *Blockchain) getLastBlock() (*Block, error) {
 	var lastBlock *Block
 
