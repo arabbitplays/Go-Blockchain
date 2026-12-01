@@ -48,7 +48,7 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 		// TODO handle multple transactions here
 		txID := payload.Items[0]
 		if node.memPool.Contains(txID) == false {
-			node.SendGetDataCommand(payload.AddrFrom, itemTypeBlock, txID)
+			node.SendGetDataCommand(payload.AddrFrom, itemTypeTransaction, txID)
 		}
 	}
 

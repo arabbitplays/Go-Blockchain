@@ -50,8 +50,8 @@ func (cli *CLI) Run() {
 	sendFrom := sendCmd.String("from", "", "Source wallet address")
 	sendTo := sendCmd.String("to", "", "Destination wallet address")
 	sendAmount := sendCmd.Int("amount", 0, "Amount to send")
-	// sendMine := sendCmd.Bool("mine", false, "Mine immediately on the same node")
-	// startNodeMiner := startNodeCmd.String("miner", "", "Enable mining mode and send reward to ADDRESS")
+	sendMine := sendCmd.Bool("mine", false, "Mine immediately on the same node")
+	startNodeMiner := startNodeCmd.String("miner", "", "Enable mining mode and send reward to ADDRESS")
 
 	switch os.Args[1] {
 	case "getbalance":
@@ -129,11 +129,11 @@ func (cli *CLI) Run() {
 	}
 
 	if sendCmd.Parsed() {
-		cli.send(*sendFrom, *sendTo, *sendAmount)
+		cli.send(*sendFrom, *sendTo, *sendAmount, *sendMine)
 	}
 
 	if startNodeCmd.Parsed() {
-		cli.startNode()
+		cli.startNode(*startNodeMiner)
 	}
 }
 
@@ -203,16 +203,21 @@ func (cli *CLI) reindexUTXO() {
 	client.ReindexUTXO()
 }
 
-func (cli *CLI) send(from string, to string, amount int) {
-	client := blockchain.NewClient(cli.nodeID)
-	defer client.Close()
+func (cli *CLI) send(from string, to string, amount int, mineInstantly bool) {
 
-	if err := client.Send(from, to, amount); err != nil {
-		log.Panic(err)
+	if mineInstantly {
+		client := blockchain.NewClient(cli.nodeID)
+		defer client.Close()
+		if err := client.Send(from, to, amount); err != nil {
+			log.Panic(err)
+		}
+	} else {
+		node := blockchain_network.NewNode(cli.nodeID, "")
+		node.SendTransactionCommandToCentralNode(from, to, amount)
 	}
 }
 
-func (cli *CLI) startNode() {
-	node := blockchain_network.NewNode(cli.nodeID)
+func (cli *CLI) startNode(minerAddress string) {
+	node := blockchain_network.NewNode(cli.nodeID, minerAddress)
 	node.Run()
 }

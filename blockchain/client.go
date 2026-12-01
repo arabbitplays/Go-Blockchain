@@ -92,19 +92,9 @@ func (client *Client) Blocks() []*Block {
 }
 
 func (client *Client) Send(from string, to string, amount int) error {
-	if !ValidateAddress(from) {
-		return fmt.Errorf("ERROR: Sender address is not valid")
-	}
-	if !ValidateAddress(to) {
-		return fmt.Errorf("ERROR: Recipient address is not valid")
-	}
+	tx, err := CreateUTXOTransaction(client.blockchain, client.nodeID, from, to, amount)
 
-	tx, err := NewUTXOTransaction(client.nodeID, from, to, amount, client.blockchain)
-	if err != nil {
-		return err
-	}
-
-	cbtx := NewCoinbaseTX(client.nodeID, from, "")
+	cbtx := NewCoinbaseTX(from, "")
 	block, err := client.blockchain.MineBlock([]*Transaction{cbtx, tx})
 	if err != nil {
 		return err
@@ -121,4 +111,16 @@ func (client *Client) Send(from string, to string, amount int) error {
 	}
 
 	return nil
+}
+
+func CreateUTXOTransaction(bc *Blockchain, nodeID string, from string, to string, amount int) (*Transaction, error) {
+	if !ValidateAddress(from) {
+		return nil, fmt.Errorf("ERROR: Sender address is not valid")
+	}
+	if !ValidateAddress(to) {
+		return nil, fmt.Errorf("ERROR: Recipient address is not valid")
+	}
+
+	tx, err := NewUTXOTransaction(nodeID, from, to, amount, bc)
+	return tx, err
 }

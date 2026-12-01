@@ -17,6 +17,15 @@ type transactionPayload struct {
 	AddrFrom    string
 }
 
+func (node *Node) SendTransactionCommandToCentralNode(from string, to string, amount int) {
+	node.server.Start()
+	defer node.server.Stop()
+
+	tx, _ := blockchain.CreateUTXOTransaction(node.blockchain, node.nodeID, from, to, amount)
+
+	node.SendTransactionCommand(node.knownNodes[0], tx)
+}
+
 func (node *Node) SendTransactionCommand(receiver string, transaction *blockchain.Transaction) {
 	serializedTransaction, err := transaction.Serialize()
 	if err != nil {
@@ -46,6 +55,44 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 	}
 
 	fmt.Printf("Received transaction %s\n", hex.EncodeToString(transaction.ID))
+	node.memPool.Add(transaction)
+
+	if node.server.Address == node.knownNodes[0] {
+		for _, address := range node.knownNodes {
+			if address != node.server.Address && address != payload.AddrFrom {
+				node.SendInventoryCommand(address, itemTypeTransaction, [][]byte{transaction.ID})
+			}
+		}
+	} else {
+		if len(node.miningAddress) > 0 && node.memPool.HasEnoughForBlock() {
+			transactions := node.memPool.GetValidTransactionsForBlock(node.blockchain)
+			if len(transactions) == 0 {
+				fmt.Println("No valid transactions found, waiting for more")
+			}
+
+			cbtx := blockchain.NewCoinbaseTX(node.miningAddress, "")
+			transactions = append(transactions, cbtx)
+			newBlock, err := node.blockchain.MineBlock(transactions)
+			if err != nil {
+				return err
+			}
+
+			node.blockchain.AddBlock(newBlock)
+			utxo := blockchain.NewUTXOSet(node.blockchain)
+			utxo.Reindex()
+
+			for _, tx := range transactions {
+				node.memPool.Remove(tx.ID)
+			}
+
+			for _, address := range node.knownNodes {
+				if address != node.server.Address {
+					node.SendInventoryCommand(address, itemTypeBlock, [][]byte{newBlock.Hash})
+				}
+			}
+
+		}
+	}
 
 	return nil
 }

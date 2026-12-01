@@ -62,7 +62,7 @@ func IsCoinbaseTX(tx *Transaction) bool {
 	return len(tx.Vin) == 1 && tx.Vin[0].Vout == -1
 }
 
-func NewCoinbaseTX(nodeID string, to string, data string) *Transaction {
+func NewCoinbaseTX(to string, data string) *Transaction {
 	if data == "" {
 		randData := make([]byte, 20)
 		_, err := rand.Read(randData)
@@ -73,11 +73,10 @@ func NewCoinbaseTX(nodeID string, to string, data string) *Transaction {
 		data = fmt.Sprintf("%x", randData)
 	}
 
-	walletRepo := NewWalletRepo(nodeID)
-	wallet := walletRepo.GetWallet(to)
+	publicKeyHash := GetPubKeyHashFromAddress([]byte(to))
 
 	txIn := TXInput{[]byte{}, -1, nil, []byte(data)}
-	txOut := TXOutput{subsidy, HashPubKey(wallet.PublicKey)}
+	txOut := TXOutput{subsidy, publicKeyHash}
 	tx := Transaction{nil, []TXInput{txIn}, []TXOutput{txOut}}
 	tx.ID = tx.Hash()
 

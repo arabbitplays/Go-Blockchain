@@ -33,6 +33,8 @@ func (node *Node) HandleGetDataCommand(data []byte) error {
 		return err
 	}
 
+	fmt.Printf("Received get request %d", payload.ItemType)
+
 	switch payload.ItemType {
 	case itemTypeBlock:
 		block, err := node.blockchain.GetBlock(payload.ItemID)

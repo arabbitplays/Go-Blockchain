@@ -17,7 +17,7 @@ type Blockchain struct {
 
 const dbFile = "blockchain_%s.db"
 const blocksBucket = "blocks"
-const genesisCoinbaseData = "The Times 03/Jan/2009 Chancellor on brink of second bailout for banks"
+const genesisCoinbaseData = "Didicado mi cariña, mi esperanza y mi estrella"
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 	for _, tx := range transactions {
@@ -111,7 +111,8 @@ func (bc *Blockchain) getLastBlock() (*Block, error) {
 	return lastBlock, nil
 }
 
-func newGenesisBlock(coinbase *Transaction) *Block {
+func newGenesisBlock(address string) *Block {
+	coinbase := NewCoinbaseTX(address, genesisCoinbaseData)
 	return NewBlock([]*Transaction{coinbase}, []byte{}, 0)
 }
 
@@ -129,8 +130,7 @@ func Create(nodeID string, address string) *Blockchain {
 
 	var tip []byte
 
-	coinbase := NewCoinbaseTX(nodeID, address, genesisCoinbaseData)
-	genesis := newGenesisBlock(coinbase)
+	genesis := newGenesisBlock(address)
 
 	err = db.Update(func(tx *bolt.Tx) error {
 		b, err := tx.CreateBucket([]byte(blocksBucket))
@@ -159,13 +159,16 @@ func Create(nodeID string, address string) *Blockchain {
 
 	bc := Blockchain{tip, db}
 
+	utxoSet := NewUTXOSet(&bc)
+	utxoSet.Reindex()
+
 	return &bc
 }
 
 func Open(nodeID string) *Blockchain {
 	dbFile := fmt.Sprintf(dbFile, nodeID)
 	if dbExists(dbFile) == false {
-		fmt.Println("Blockchain does not exist, create it first!")
+		fmt.Println("Blockchain does not exist, create one first!")
 		os.Exit(1)
 	}
 

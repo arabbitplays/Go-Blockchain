@@ -8,23 +8,24 @@ import (
 )
 
 type Node struct {
-	nodeID     string
-	server     *network.Server
-	knownNodes []string
-	blockchain *blockchain.Blockchain
+	nodeID        string
+	server        *network.Server
+	knownNodes    []string
+	miningAddress string
 
+	blockchain      *blockchain.Blockchain
 	blocksInTransit [][]byte
 	memPool         *blockchain.MemoryPool
 }
 
-func NewNode(nodeID string) *Node {
+func NewNode(nodeID string, miningAddress string) *Node {
 	nodeAddress := fmt.Sprintf("localhost:%s", nodeID)
 	server := network.NewServer(nodeAddress)
 
 	knownNodes := []string{"localhost:3000"}
 	bc := blockchain.Open(nodeID)
 
-	node := Node{nodeID, server, knownNodes, bc, [][]byte{}, blockchain.NewMemoryPool()}
+	node := Node{nodeID, server, knownNodes, miningAddress, bc, [][]byte{}, blockchain.NewMemoryPool()}
 
 	server.RegisterHandler(versionCmd, node.HandleVersionCommand)
 	server.RegisterHandler(getBlocksCmd, node.HandleGetBlocksCommand)
