@@ -42,12 +42,8 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 
 	if payload.ItemType == itemTypeBlock {
 		node.blocksInTransit = payload.Items
+		node.RequestNextBlockInTransit(payload.AddrFrom)
 
-		hash := payload.Items[0]
-		// TODO load data from different nodes
-		node.SendGetDataCommand(payload.AddrFrom, itemTypeBlock, hash)
-
-		node.blocksInTransit = RemoveBytesFromList(node.blocksInTransit, hash)
 	} else if payload.ItemType == itemTypeTransaction {
 		// TODO handle multple transactions here
 		txID := payload.Items[0]
@@ -57,4 +53,12 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 	}
 
 	return nil
+}
+
+func (node *Node) RequestNextBlockInTransit(address string) {
+	hash := node.blocksInTransit[0]
+	// TODO load data from different nodes
+	node.SendGetDataCommand(address, itemTypeBlock, hash)
+
+	node.blocksInTransit = node.blocksInTransit[1:]
 }

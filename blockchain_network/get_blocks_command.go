@@ -31,6 +31,7 @@ func (node *Node) HandleGetBlocksCommand(data []byte) error {
 	}
 
 	blockHashes := node.blockchain.GetBlockHashes()
+	blockHashes = reverseArray(blockHashes)
 	node.SendInventoryCommand(payload.AddrFrom, itemTypeBlock, blockHashes)
 
 	return nil

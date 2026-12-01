@@ -30,7 +30,8 @@ func NewBlock(transactions []*Transaction, prevBlockHash []byte, height int) *Bl
 func (block *Block) HashTransactions() []byte {
 	var transactions [][]byte
 	for _, tx := range block.Transactions {
-		transactions = append(transactions, tx.Serialize())
+		serializedTX, _ := tx.Serialize()
+		transactions = append(transactions, serializedTX)
 	}
 
 	merkleTree := newMerkleTree(transactions)

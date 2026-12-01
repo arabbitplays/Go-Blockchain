@@ -110,9 +110,12 @@ func (server *Server) handleConnection(conn net.Conn) {
 	registered := false
 	for handledCommand, handler := range server.handlers {
 		if handledCommand == command {
-			handler(data)
 			registered = true
 			fmt.Printf("Received command %s\n", command)
+			err := handler(data)
+			if err != nil {
+				fmt.Printf("Command %s failed with %z\n", command, err)
+			}
 		}
 	}
 

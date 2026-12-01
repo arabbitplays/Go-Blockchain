@@ -29,6 +29,9 @@ func NewNode(nodeID string) *Node {
 	server.RegisterHandler(versionCmd, node.HandleVersionCommand)
 	server.RegisterHandler(getBlocksCmd, node.HandleGetBlocksCommand)
 	server.RegisterHandler(inventoryCmd, node.HandleInventoryCommand)
+	server.RegisterHandler(getDataCmd, node.HandleGetDataCommand)
+	server.RegisterHandler(blockCmd, node.HandleBlockCommand)
+	server.RegisterHandler(transactionCmd, node.HandleTransactionCommand)
 
 	return &node
 }

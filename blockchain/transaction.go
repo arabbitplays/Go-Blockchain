@@ -22,16 +22,28 @@ type Transaction struct {
 	Vout []TXOutput
 }
 
-func (tx *Transaction) Serialize() []byte {
+func (tx *Transaction) Serialize() ([]byte, error) {
 	var result bytes.Buffer
 	encoder := gob.NewEncoder(&result)
 
 	err := encoder.Encode(tx)
 	if err != nil {
-		log.Panic(err)
+		return nil, fmt.Errorf("encoding transaction failed: %v", err)
 	}
 
-	return result.Bytes()
+	return result.Bytes(), nil
+}
+
+func DeserializeTransaction(d []byte) (*Transaction, error) {
+	var transaction Transaction
+
+	decoder := gob.NewDecoder(bytes.NewReader(d))
+	err := decoder.Decode(&transaction)
+	if err != nil {
+		return nil, fmt.Errorf("decoding transaction failed: %v", err)
+	}
+
+	return &transaction, err
 }
 
 func (tx *Transaction) Hash() []byte {
@@ -40,7 +52,8 @@ func (tx *Transaction) Hash() []byte {
 	txCopy := *tx
 	txCopy.ID = []byte{}
 
-	hash = sha256.Sum256(txCopy.Serialize())
+	serializedTx, _ := txCopy.Serialize()
+	hash = sha256.Sum256(serializedTx)
 
 	return hash[:]
 }

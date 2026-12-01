@@ -12,7 +12,7 @@ const getDataCmd = "getdata"
 
 type getDataPayload struct {
 	ItemType int
-	itemID   []byte
+	ItemID   []byte
 	AddrFrom string
 }
 
@@ -35,17 +35,17 @@ func (node *Node) HandleGetDataCommand(data []byte) error {
 
 	switch payload.ItemType {
 	case itemTypeBlock:
-		// block, err := node.blockchain.GetBlock(payload.itemID)
-		// if err != nil {
-		// 	return err
-		// }
-		// node.SendBlockCommand(payload.AddrFrom, block)
+		block, err := node.blockchain.GetBlock(payload.ItemID)
+		if err != nil {
+			return err
+		}
+		node.SendBlockCommand(payload.AddrFrom, block)
 	case itemTypeTransaction:
-		// tx, err := node.memPool.Get(payload.itemID)
-		// if err != nil {
-		// 	return err
-		// }
-		// node.SendTransactionCommand(payload.AddrFrom, tx)
+		tx, err := node.memPool.Get(payload.ItemID)
+		if err != nil {
+			return err
+		}
+		node.SendTransactionCommand(payload.AddrFrom, tx)
 
 	default:
 		fmt.Printf("Unknown item type %d", payload.ItemType)
