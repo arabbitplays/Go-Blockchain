@@ -1,6 +1,12 @@
 package main
 
+import "os"
+
 func main() {
-	cli := CLI{}
-	cli.Run()
+	nodeID := os.Getenv("NODE_ID")
+	if nodeID == "" {
+		nodeID = "oschdi"
+	}
+
+	NewCLI(nodeID).Dispatch(os.Args[1:])
 }

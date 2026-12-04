@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/boltdb/bolt"
 )
@@ -19,6 +20,19 @@ type Blockchain struct {
 
 const dbFile = "blockchain_%s.db"
 const blocksBucket = "blocks"
+
+// dataDir is the directory where blockchain and wallet files are stored.
+// Tests override it so they do not write into the package directory.
+var dataDir = "."
+
+// SetDataDir changes the directory used for blockchain and wallet files.
+func SetDataDir(dir string) {
+	dataDir = dir
+}
+
+func dataFilePath(name string) string {
+	return filepath.Join(dataDir, name)
+}
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 	for _, tx := range transactions {
@@ -58,7 +72,7 @@ func (bc *Blockchain) AddBlock(newBlock *Block) error {
 }
 
 func Create(nodeID string, address string) *Blockchain {
-	dbFile := fmt.Sprintf(dbFile, nodeID)
+	dbFile := dataFilePath(fmt.Sprintf(dbFile, nodeID))
 	if dbExists(dbFile) {
 		fmt.Println("Blockchain already exists!")
 		os.Exit(1)
@@ -107,7 +121,7 @@ func Create(nodeID string, address string) *Blockchain {
 }
 
 func Open(nodeID string) *Blockchain {
-	dbFile := fmt.Sprintf(dbFile, nodeID)
+	dbFile := dataFilePath(fmt.Sprintf(dbFile, nodeID))
 	if dbExists(dbFile) == false {
 		fmt.Println("Blockchain does not exist, create one first!")
 		os.Exit(1)
@@ -140,7 +154,7 @@ func (bc *Blockchain) Close() {
 }
 
 func Destroy(nodeID string) {
-	filename := fmt.Sprintf(dbFile, nodeID)
+	filename := dataFilePath(fmt.Sprintf(dbFile, nodeID))
 	os.Remove(filename)
 }
 

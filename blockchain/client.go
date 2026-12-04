@@ -11,27 +11,17 @@ type Client struct {
 	utxoSet    *UTXOSet
 }
 
-func NewClient(nodeID string) *Client {
-	client := &Client{nodeID: nodeID}
-	if !dbExists(fmt.Sprintf(dbFile, nodeID)) {
-		return client
-	}
-
-	bc := Open(nodeID)
-	client.blockchain = bc
-	client.utxoSet = NewUTXOSet(bc)
-
+func NewClient(nodeID string, bc *Blockchain) *Client {
+	client := &Client{nodeID: nodeID, blockchain: bc, utxoSet: NewUTXOSet(bc)}
 	return client
 }
 
 func (client *Client) Close() {
-	if client.blockchain == nil {
-		return
+	if client.blockchain != nil {
+		client.blockchain.Close()
+		client.blockchain = nil
+		client.utxoSet = nil
 	}
-
-	client.blockchain.Close()
-	client.blockchain = nil
-	client.utxoSet = nil
 }
 
 func (client *Client) CreateBlockchain(address string) {
@@ -49,7 +39,7 @@ func (client *Client) GetBalance(address string) (int, error) {
 		return 0, fmt.Errorf("ERROR: Address is not valid")
 	}
 
-	if client.utxoSet == nil {
+	if client.blockchain == nil || client.utxoSet == nil {
 		return 0, fmt.Errorf("ERROR: Blockchain for node %q does not exist, create one first", client.nodeID)
 	}
 

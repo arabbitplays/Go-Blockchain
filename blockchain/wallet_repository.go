@@ -16,6 +16,10 @@ type WalletRepo struct {
 
 const walletFile = "wallet_%s.dat"
 
+func walletFilePath(nodeID string) string {
+	return dataFilePath(fmt.Sprintf(walletFile, nodeID))
+}
+
 func NewWalletRepo(nodeID string) *WalletRepo {
 	var repo WalletRepo
 	repo.nodeID = nodeID
@@ -49,7 +53,7 @@ func (repo *WalletRepo) GetWallet(address string) Wallet {
 }
 
 func (repo *WalletRepo) loadFromFile() error {
-	walletFile := fmt.Sprintf(walletFile, repo.nodeID)
+	walletFile := walletFilePath(repo.nodeID)
 	if _, err := os.Stat(walletFile); os.IsNotExist(err) {
 		return err
 	}
@@ -82,7 +86,7 @@ func (repo WalletRepo) saveToFile() {
 		log.Panic(err)
 	}
 
-	walletFile := fmt.Sprintf(walletFile, repo.nodeID)
+	walletFile := walletFilePath(repo.nodeID)
 	os.WriteFile(walletFile, content.Bytes(), 0644)
 	if err != nil {
 		log.Panic(err)
@@ -90,6 +94,6 @@ func (repo WalletRepo) saveToFile() {
 }
 
 func (repo WalletRepo) Destroy() {
-	walletFile := fmt.Sprintf(walletFile, repo.nodeID)
+	walletFile := walletFilePath(repo.nodeID)
 	os.Remove(walletFile)
 }

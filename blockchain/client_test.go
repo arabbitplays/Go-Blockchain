@@ -13,8 +13,21 @@ type TestSetup struct {
 	creationAddr string
 }
 
-func setup() TestSetup {
-	client := NewClient(testNodeId)
+func setup(t *testing.T) TestSetup {
+	t.Helper()
+
+	previousDataDir := dataDir
+	SetDataDir(t.TempDir())
+	t.Cleanup(func() {
+		SetDataDir(previousDataDir)
+	})
+
+	client := NewClient(testNodeId, nil)
+	t.Cleanup(func() {
+		client.Close()
+		Destroy(testNodeId)
+	})
+
 	addr := client.CreateWallet()
 	client.CreateBlockchain(addr)
 
@@ -23,7 +36,7 @@ func setup() TestSetup {
 }
 
 func TestListAddresses(t *testing.T) {
-	setup := setup()
+	setup := setup(t)
 
 	actual := setup.client.ListAddresses()
 	expected := []string{setup.creationAddr}
@@ -37,8 +50,6 @@ func TestListAddresses(t *testing.T) {
 	if compareAddresses(actual, expected) == false {
 		t.Errorf("List addresses failed: %s", getAddressErrorMessage(actual, expected))
 	}
-
-	tearDown()
 }
 
 func compareAddresses(actual []string, expected []string) bool {
@@ -78,7 +89,7 @@ func getAddressErrorMessage(actual []string, expected []string) string {
 }
 
 func TestSendSuccess(t *testing.T) {
-	setup := setup()
+	setup := setup(t)
 
 	addr := setup.client.CreateWallet()
 	assertBalance(t, setup.client, setup.creationAddr, 10)
@@ -94,19 +105,15 @@ func TestSendSuccess(t *testing.T) {
 	assertBalance(t, setup.client, setup.creationAddr, 14+5-13+10) // 16
 	assertBalance(t, setup.client, addr, 6-5+10)                   // 11
 	assertBalance(t, setup.client, secondAddr, 13)
-
-	tearDown()
 }
 
 func TestSendFailed(t *testing.T) {
-	setup := setup()
+	setup := setup(t)
 
 	addr := setup.client.CreateWallet()
 	setup.client.Send(setup.creationAddr, addr, 11)
 	assertBalance(t, setup.client, setup.creationAddr, 10)
 	assertBalance(t, setup.client, addr, 0)
-
-	tearDown()
 }
 
 func assertBalance(t *testing.T, client *Client, address string, expected int) {
@@ -114,10 +121,4 @@ func assertBalance(t *testing.T, client *Client, address string, expected int) {
 	if actual != expected {
 		t.Errorf("Wrong balance on '%s': Expected %d, Got %d", address, expected, actual)
 	}
-}
-
-func tearDown() {
-	Destroy(testNodeId)
-	walletRepo := NewWalletRepo(testNodeId)
-	walletRepo.Destroy()
 }

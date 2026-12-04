@@ -44,13 +44,18 @@ func NewNode(nodeID string, miningAddress string) *Node {
 
 func (node *Node) Run() {
 	node.server.Start()
-	defer node.server.Stop()
+	defer node.Close()
 
 	if node.server.Address != node.knownNodes[0] {
 		node.SendVersionCommand(node.knownNodes[0])
 	}
 
 	node.server.Listen()
+}
+
+func (node *Node) Close() {
+	node.server.Stop()
+	node.blockchain.Close()
 }
 
 func (node *Node) nodeIsKnown(address string) bool {
