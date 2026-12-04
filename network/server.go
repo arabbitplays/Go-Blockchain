@@ -43,7 +43,7 @@ func (server *Server) Start() {
 }
 
 func (server *Server) Listen() {
-	fmt.Printf("Server listening on address %s\n", server.Address)
+	log.Printf("Server listening on address %s", server.Address)
 	for {
 		conn, err := server.listener.Accept()
 		if err != nil {
@@ -61,7 +61,7 @@ func (server *Server) SendCommand(address string, request *Request) {
 	cmdBytes := commandToBytes(request.Command)
 	encodedData := gobEncode(request.Data)
 	requestBytes := append(cmdBytes[:], encodedData...)
-	fmt.Printf("Sending command %s\n", request.Command)
+	log.Printf("Sending command %s to %s", request.Command, address)
 	sendData(address, requestBytes)
 }
 
@@ -98,7 +98,7 @@ func (server *Server) handleConnection(conn net.Conn) {
 	}
 
 	if len(request) < commandLength {
-		fmt.Println("Received request does not have valid format")
+		log.Printf("[%s] received request with invalid format", conn.RemoteAddr())
 		return
 	}
 
@@ -111,16 +111,16 @@ func (server *Server) handleConnection(conn net.Conn) {
 	for handledCommand, handler := range server.handlers {
 		if handledCommand == command {
 			registered = true
-			fmt.Printf("Received command %s\n", command)
+			log.Printf("[%s] received command %s", conn.RemoteAddr(), command)
 			err := handler(data)
 			if err != nil {
-				fmt.Printf("Command %s failed with %z\n", command, err)
+				log.Printf("[%s] command %s failed: %v", conn.RemoteAddr(), command, err)
 			}
 		}
 	}
 
 	if registered == false {
-		fmt.Printf("No handler registered for command '%s'", command)
+		log.Printf("[%s] no handler registered for command '%s'", conn.RemoteAddr(), command)
 	}
 	conn.Close()
 }

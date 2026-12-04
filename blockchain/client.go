@@ -35,6 +35,10 @@ func (client *Client) Close() {
 }
 
 func (client *Client) CreateBlockchain(address string) {
+	if !ValidateAddress(address) {
+		log.Panicf("Invalid address %q", address)
+	}
+
 	client.blockchain = Create(client.nodeID, address)
 	client.utxoSet = NewUTXOSet(client.blockchain)
 	client.utxoSet.Reindex()
@@ -43,6 +47,10 @@ func (client *Client) CreateBlockchain(address string) {
 func (client *Client) GetBalance(address string) (int, error) {
 	if !ValidateAddress(address) {
 		return 0, fmt.Errorf("ERROR: Address is not valid")
+	}
+
+	if client.utxoSet == nil {
+		return 0, fmt.Errorf("ERROR: Blockchain for node %q does not exist, create one first", client.nodeID)
 	}
 
 	publicKeyHash := GetPubKeyHashFromAddress([]byte(address))
@@ -93,6 +101,9 @@ func (client *Client) Blocks() []*Block {
 
 func (client *Client) Send(from string, to string, amount int) error {
 	tx, err := CreateUTXOTransaction(client.blockchain, client.nodeID, from, to, amount)
+	if err != nil {
+		return err
+	}
 
 	cbtx := NewCoinbaseTX(from, "")
 	block, err := client.blockchain.MineBlock([]*Transaction{cbtx, tx})

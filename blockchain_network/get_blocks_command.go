@@ -15,7 +15,7 @@ type getBlocksPayload struct {
 
 func (node *Node) SendGetBlocksCommand(receiver string) {
 	payload := getBlocksPayload{node.server.Address}
-	request := network.Request{getBlocksCmd, payload}
+	request := network.Request{Command: getBlocksCmd, Data: payload}
 	node.server.SendCommand(receiver, &request)
 }
 

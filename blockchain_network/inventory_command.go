@@ -23,7 +23,7 @@ type inventoryPayload struct {
 
 func (node *Node) SendInventoryCommand(receiver string, itemType int, items [][]byte) {
 	payload := inventoryPayload{itemType, items, node.server.Address}
-	request := network.Request{inventoryCmd, payload}
+	request := network.Request{Command: inventoryCmd, Data: payload}
 	node.server.SendCommand(receiver, &request)
 }
 

@@ -21,7 +21,11 @@ func (node *Node) SendTransactionCommandToCentralNode(from string, to string, am
 	node.server.Start()
 	defer node.server.Stop()
 
-	tx, _ := blockchain.CreateUTXOTransaction(node.blockchain, node.nodeID, from, to, amount)
+	tx, err := blockchain.CreateUTXOTransaction(node.blockchain, node.nodeID, from, to, amount)
+	if err != nil {
+		fmt.Printf("Failed to create transaction: %v\n", err)
+		return
+	}
 
 	node.SendTransactionCommand(node.knownNodes[0], tx)
 }
@@ -34,7 +38,7 @@ func (node *Node) SendTransactionCommand(receiver string, transaction *blockchai
 	}
 
 	payload := transactionPayload{serializedTransaction, node.server.Address}
-	request := network.Request{transactionCmd, payload}
+	request := network.Request{Command: transactionCmd, Data: payload}
 	node.server.SendCommand(receiver, &request)
 }
 
@@ -68,6 +72,7 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 			transactions := node.memPool.GetValidTransactionsForBlock(node.blockchain)
 			if len(transactions) == 0 {
 				fmt.Println("No valid transactions found, waiting for more")
+				return nil
 			}
 
 			cbtx := blockchain.NewCoinbaseTX(node.miningAddress, "")

@@ -2,6 +2,7 @@ package blockchain_network
 
 import (
 	"fmt"
+	"log"
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
@@ -19,6 +20,10 @@ type Node struct {
 }
 
 func NewNode(nodeID string, miningAddress string) *Node {
+	if miningAddress != "" && !blockchain.ValidateAddress(miningAddress) {
+		log.Panicf("Invalid mining address %q", miningAddress)
+	}
+
 	nodeAddress := fmt.Sprintf("localhost:%s", nodeID)
 	server := network.NewServer(nodeAddress)
 

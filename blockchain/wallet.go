@@ -5,6 +5,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"math/big"
 
 	"golang.org/x/crypto/ripemd160"
 
@@ -12,6 +13,35 @@ import (
 	"crypto/x509"
 	"encoding/gob"
 )
+
+// coordinateSize is the fixed byte length of a P-256 coordinate (and of an
+// ECDSA r/s value). big.Int.Bytes() strips leading zeros, so values must be
+// left-padded to this size before concatenating/splitting them.
+const coordinateSize = 32
+
+// padToSize returns the big-endian bytes of v left-padded with zeros to size.
+func padToSize(v *big.Int, size int) []byte {
+	b := v.Bytes()
+	padded := make([]byte, size)
+	copy(padded[size-len(b):], b)
+	return padded
+}
+
+// EncodePublicKey returns X||Y, each padded to coordinateSize bytes.
+func EncodePublicKey(x, y *big.Int) []byte {
+	key := make([]byte, 2*coordinateSize)
+	copy(key[:coordinateSize], padToSize(x, coordinateSize))
+	copy(key[coordinateSize:], padToSize(y, coordinateSize))
+	return key
+}
+
+// EncodeSignature returns r||s, each padded to coordinateSize bytes.
+func EncodeSignature(r, s *big.Int) []byte {
+	sig := make([]byte, 2*coordinateSize)
+	copy(sig[:coordinateSize], padToSize(r, coordinateSize))
+	copy(sig[coordinateSize:], padToSize(s, coordinateSize))
+	return sig
+}
 
 const version = byte(0x00)
 const addressChecksumLen = 4
@@ -31,13 +61,16 @@ func NewWallet() *Wallet {
 func newKeyPair() (ecdsa.PrivateKey, []byte) {
 	curve := elliptic.P256()
 	private, _ := ecdsa.GenerateKey(curve, rand.Reader)
-	pubKey := append(private.PublicKey.X.Bytes(), private.PublicKey.Y.Bytes()...)
+	pubKey := EncodePublicKey(private.PublicKey.X, private.PublicKey.Y)
 
 	return *private, pubKey
 }
 
 func GetPubKeyHashFromAddress(address []byte) []byte {
 	decoded := Base58Decode(address)
+	if len(decoded) < 1+addressChecksumLen {
+		return nil
+	}
 	return decoded[1 : len(decoded)-addressChecksumLen]
 }
 
@@ -55,6 +88,10 @@ func (w Wallet) GetAddress() []byte {
 
 func ValidateAddress(address string) bool {
 	decoded := Base58Decode([]byte(address))
+	if len(decoded) < 1+addressChecksumLen {
+		return false
+	}
+
 	actualChecksum := decoded[len(decoded)-addressChecksumLen:]
 	payload := decoded[:len(decoded)-addressChecksumLen]
 
@@ -103,6 +140,6 @@ func (w *Wallet) GobDecode(data []byte) error {
 		return err
 	}
 	w.PrivateKey = *priv
-	w.PublicKey = append(priv.PublicKey.X.Bytes(), priv.PublicKey.Y.Bytes()...)
+	w.PublicKey = EncodePublicKey(priv.PublicKey.X, priv.PublicKey.Y)
 	return nil
 }

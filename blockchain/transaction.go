@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/gob"
 	"encoding/hex"
 	"errors"
@@ -46,15 +47,46 @@ func DeserializeTransaction(d []byte) (*Transaction, error) {
 	return &transaction, err
 }
 
-func (tx *Transaction) Hash() []byte {
-	var hash [32]byte
+// hashableData returns a canonical, deterministic encoding of the transaction
+// contents (excluding the ID).
+//
+// This must not use gob: gob assigns type IDs from a process-global registry,
+// so the same value can encode to different bytes in different processes.
+// Hashing gob output makes transaction IDs, signatures and block hashes
+// unstable across nodes.
+func (tx *Transaction) hashableData() []byte {
+	var buf bytes.Buffer
 
-	txCopy := *tx
-	txCopy.ID = []byte{}
+	writeInt64(&buf, int64(len(tx.Vin)))
+	for _, in := range tx.Vin {
+		writeBytes(&buf, in.TxID)
+		writeInt64(&buf, int64(in.Vout))
+		writeBytes(&buf, in.Signature)
+		writeBytes(&buf, in.PubKey)
+	}
 
-	serializedTx, _ := txCopy.Serialize()
-	hash = sha256.Sum256(serializedTx)
+	writeInt64(&buf, int64(len(tx.Vout)))
+	for _, out := range tx.Vout {
+		writeInt64(&buf, int64(out.Value))
+		writeBytes(&buf, out.PubKeyHash)
+	}
 
+	return buf.Bytes()
+}
+
+func writeInt64(buf *bytes.Buffer, value int64) {
+	var encoded [8]byte
+	binary.BigEndian.PutUint64(encoded[:], uint64(value))
+	buf.Write(encoded[:])
+}
+
+func writeBytes(buf *bytes.Buffer, data []byte) {
+	writeInt64(buf, int64(len(data)))
+	buf.Write(data)
+}
+
+func (tx *Transaction) hash() []byte {
+	hash := sha256.Sum256(tx.hashableData())
 	return hash[:]
 }
 
@@ -63,6 +95,10 @@ func IsCoinbaseTX(tx *Transaction) bool {
 }
 
 func NewCoinbaseTX(to string, data string) *Transaction {
+	if !ValidateAddress(to) {
+		log.Panicf("Invalid address for coinbase transaction: %q", to)
+	}
+
 	if data == "" {
 		randData := make([]byte, 20)
 		_, err := rand.Read(randData)
@@ -78,7 +114,7 @@ func NewCoinbaseTX(to string, data string) *Transaction {
 	txIn := TXInput{[]byte{}, -1, nil, []byte(data)}
 	txOut := TXOutput{subsidy, publicKeyHash}
 	tx := Transaction{nil, []TXInput{txIn}, []TXOutput{txOut}}
-	tx.ID = tx.Hash()
+	tx.ID = tx.hash()
 
 	return &tx
 }
@@ -118,93 +154,67 @@ func NewUTXOTransaction(nodeID string, from string, to string, amount int, bc *B
 	}
 
 	tx := Transaction{nil, inputs, outputs}
-	tx.ID = tx.Hash()
-	tx.Sign(wallet.PrivateKey, bc.FindReferencedTransactions(&tx))
+	tx.ID = tx.hash()
+	bc.SignTransaction(wallet.PrivateKey, &tx)
 
 	return &tx, nil
 }
 
-func (bc *Blockchain) FindReferencedTransactions(tx *Transaction) map[string]Transaction {
-	prevTXs := make(map[string]Transaction)
-
-	for _, in := range tx.Vin {
-		refTX, _ := bc.FindTransaction(in.TxID)
-		prevTXs[hex.EncodeToString(refTX.ID)] = refTX
-	}
-
-	return prevTXs
-}
-
-func (bc *Blockchain) FindTransaction(ID []byte) (Transaction, error) {
-	iter := bc.Iterator()
-
-	for {
-		block := iter.Next()
-
-		for _, tx := range block.Transactions {
-			if bytes.Equal(tx.ID, ID) {
-				return *tx, nil
-			}
-		}
-
-		if len(block.PrevBlockHash) == 0 {
-			break
-		}
-	}
-
-	return Transaction{}, errors.New("Transaction is not found")
-}
-
-func (tx *Transaction) Sign(privateKey ecdsa.PrivateKey, prevTXs map[string]Transaction) {
+func (tx *Transaction) sign(privateKey ecdsa.PrivateKey, prevTXs map[string]Transaction) {
 	if IsCoinbaseTX(tx) {
 		return
 	}
 
-	txCopy := tx.TrimmedCopy()
+	txCopy := tx.trimmedCopy()
 
 	for inIdx, inCopy := range txCopy.Vin {
 		prevTX := prevTXs[hex.EncodeToString(inCopy.TxID)]
 
 		txCopy.Vin[inIdx].PubKey = prevTX.Vout[inCopy.Vout].PubKeyHash
-		txCopy.ID = txCopy.Hash()
+		txCopy.ID = txCopy.hash()
 		txCopy.Vin[inIdx].PubKey = nil
 
 		r, s, _ := ecdsa.Sign(rand.Reader, &privateKey, txCopy.ID)
-		signature := append(r.Bytes(), s.Bytes()...)
-
-		tx.Vin[inIdx].Signature = signature
+		tx.Vin[inIdx].Signature = EncodeSignature(r, s)
 	}
 }
 
-func (tx *Transaction) Verify(prevTXs map[string]Transaction) bool {
+func (tx *Transaction) verify(prevTXs map[string]Transaction) bool {
 	if IsCoinbaseTX(tx) {
 		return true
 	}
 
-	txCopy := tx.TrimmedCopy()
+	txCopy := tx.trimmedCopy()
 	curve := elliptic.P256()
 
 	for inIdx, in := range tx.Vin {
-		prevTX := prevTXs[hex.EncodeToString(in.TxID)]
+		prevTX, ok := prevTXs[hex.EncodeToString(in.TxID)]
+		if !ok || in.Vout < 0 || in.Vout >= len(prevTX.Vout) {
+			return false
+		}
+		if len(in.Signature) != 2*coordinateSize || len(in.PubKey) != 2*coordinateSize {
+			return false
+		}
 
-		// TODO why not HashPubKey(in.PubKey) ????
-		txCopy.Vin[inIdx].PubKey = prevTX.Vout[in.Vout].PubKeyHash
-		txCopy.ID = txCopy.Hash()
+		prevOutput := prevTX.Vout[in.Vout]
+		if !in.UsesKey(prevOutput.PubKeyHash) { // check, that the input has the right public key to spend the output
+			return false
+		}
+		txCopy.Vin[inIdx].PubKey = prevOutput.PubKeyHash
+		txCopy.ID = txCopy.hash()
 		txCopy.Vin[inIdx].PubKey = nil
 
 		r := big.Int{}
 		s := big.Int{}
-		sigLen := len(in.Signature)
-		r.SetBytes(in.Signature[:sigLen/2])
-		s.SetBytes(in.Signature[sigLen/2:])
+		r.SetBytes(in.Signature[:coordinateSize])
+		s.SetBytes(in.Signature[coordinateSize:])
 
 		x := big.Int{}
 		y := big.Int{}
-		keyLen := len(in.PubKey)
-		x.SetBytes(in.PubKey[:keyLen/2])
-		y.SetBytes(in.PubKey[keyLen/2:])
+		x.SetBytes(in.PubKey[:coordinateSize])
+		y.SetBytes(in.PubKey[coordinateSize:])
 
-		rawPubKey := ecdsa.PublicKey{curve, &x, &y}
+		rawPubKey := ecdsa.PublicKey{Curve: curve, X: &x, Y: &y}
 
 		if ecdsa.Verify(&rawPubKey, txCopy.ID, &r, &s) == false {
 			return false
@@ -214,7 +224,7 @@ func (tx *Transaction) Verify(prevTXs map[string]Transaction) bool {
 	return true
 }
 
-func (tx *Transaction) TrimmedCopy() *Transaction {
+func (tx *Transaction) trimmedCopy() *Transaction {
 	var inputs []TXInput
 	var outputs []TXOutput
 

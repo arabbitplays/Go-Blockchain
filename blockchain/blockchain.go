@@ -1,6 +1,8 @@
 package blockchain
 
 import (
+	"bytes"
+	"crypto/ecdsa"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -17,11 +19,10 @@ type Blockchain struct {
 
 const dbFile = "blockchain_%s.db"
 const blocksBucket = "blocks"
-const genesisCoinbaseData = "Didicado mi cariña, mi esperanza y mi estrella"
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 	for _, tx := range transactions {
-		if tx.Verify(bc.FindReferencedTransactions(tx)) == false {
+		if bc.VerifyTransaction(tx) == false {
 			log.Panic("Transaction has invalid signature")
 		}
 	}
@@ -31,7 +32,7 @@ func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 		return nil, err
 	}
 
-	newBlock := NewBlock(transactions, lastBlock.Hash, lastBlock.Height+1)
+	newBlock := newBlock(transactions, lastBlock.Hash, lastBlock.Height+1)
 	return newBlock, nil
 }
 
@@ -54,66 +55,6 @@ func (bc *Blockchain) AddBlock(newBlock *Block) error {
 		return nil
 	})
 	return err
-}
-
-func (bc *Blockchain) GetBlock(hash []byte) (*Block, error) {
-	var block *Block
-
-	err := bc.db.View(func(tx *bolt.Tx) error {
-		b := tx.Bucket([]byte(blocksBucket))
-		if b == nil {
-			return fmt.Errorf("bucket %q not found", blocksBucket)
-		}
-
-		blockData := b.Get(hash)
-		if len(blockData) == 0 {
-			return fmt.Errorf("block %x not found", hash)
-		}
-
-		var err error
-		block, err = DeserializeBlock(blockData)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return block, nil
-}
-
-func (bc *Blockchain) getLastBlock() (*Block, error) {
-	var lastBlock *Block
-
-	err := bc.db.View(func(tx *bolt.Tx) error {
-		b := tx.Bucket([]byte(blocksBucket))
-		if b == nil {
-			return fmt.Errorf("bucket %q not found", blocksBucket)
-		}
-
-		lastHash := b.Get([]byte("l"))
-		if len(lastHash) == 0 {
-			return errors.New("last block hash not found")
-		}
-
-		blockData := b.Get(lastHash)
-		if len(blockData) == 0 {
-			return fmt.Errorf("block %x not found", lastHash)
-		}
-
-		var err error
-		lastBlock, err = DeserializeBlock(blockData)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return lastBlock, nil
-}
-
-func newGenesisBlock(address string) *Block {
-	coinbase := NewCoinbaseTX(address, genesisCoinbaseData)
-	return NewBlock([]*Transaction{coinbase}, []byte{}, 0)
 }
 
 func Create(nodeID string, address string) *Blockchain {
@@ -210,62 +151,41 @@ func dbExists(dbFile string) bool {
 	return true
 }
 
-func (bc *Blockchain) GetHeight() int {
-	lastBlock, err := bc.getLastBlock()
-	if err != nil {
-		return 0
-	}
-	return lastBlock.Height
+func (bc *Blockchain) VerifyTransaction(tx *Transaction) bool {
+	referencedTransactions := bc.findReferencedTransactions(tx)
+	return tx.verify(referencedTransactions)
 }
 
-func (bc *Blockchain) GetBlockHashes() [][]byte {
-	var hashes [][]byte
+func (bc *Blockchain) SignTransaction(privateKey ecdsa.PrivateKey, tx *Transaction) {
+	referencedTransactions := bc.findReferencedTransactions(tx)
+	tx.sign(privateKey, referencedTransactions)
+}
 
-	iterator := bc.Iterator()
-	for {
-		block := iterator.Next()
-		hashes = append(hashes, block.Hash)
+func (bc *Blockchain) findReferencedTransactions(tx *Transaction) map[string]Transaction {
+	prevTXs := make(map[string]Transaction)
 
-		if len(block.PrevBlockHash) == 0 {
-			break
+	for _, in := range tx.Vin {
+		refTX, err := bc.findTransaction(in.TxID)
+		if err != nil {
+			// Leave the reference out; verify() treats a missing prev tx as
+			// invalid instead of panicking on a zero-value transaction.
+			continue
 		}
+		prevTXs[hex.EncodeToString(refTX.ID)] = refTX
 	}
 
-	return hashes
+	return prevTXs
 }
 
-func (bc *Blockchain) FindUTXO() map[string]TXOutputs {
+func (bc *Blockchain) findTransaction(ID []byte) (Transaction, error) {
 	iter := bc.Iterator()
-
-	utxo := make(map[string]TXOutputs)
-	spentTXOs := make(map[string][]int)
 
 	for {
 		block := iter.Next()
 
 		for _, tx := range block.Transactions {
-			txID := hex.EncodeToString(tx.ID)
-
-		Outputs:
-			for outIdx, out := range tx.Vout {
-				if spentTXOs[txID] != nil {
-					for _, spentOut := range spentTXOs[txID] {
-						if spentOut == outIdx {
-							continue Outputs
-						}
-					}
-				}
-
-				outs := utxo[txID]
-				outs.Outputs = append(outs.Outputs, out)
-				utxo[txID] = outs
-			}
-
-			if IsCoinbaseTX(tx) == false {
-				for _, in := range tx.Vin {
-					inTxID := hex.EncodeToString(in.TxID)
-					spentTXOs[inTxID] = append(spentTXOs[inTxID], in.Vout)
-				}
+			if bytes.Equal(tx.ID, ID) {
+				return *tx, nil
 			}
 		}
 
@@ -274,5 +194,5 @@ func (bc *Blockchain) FindUTXO() map[string]TXOutputs {
 		}
 	}
 
-	return utxo
+	return Transaction{}, errors.New("Transaction is not found")
 }

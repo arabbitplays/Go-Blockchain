@@ -1,4 +1,4 @@
-package blockchain 
+package blockchain
 
 import (
 	"bytes"
@@ -32,12 +32,20 @@ func Base58Encode(input []byte) []byte {
 	return result
 }
 
-// Base58Decode decodes Base58-encoded data
+// Base58Decode decodes Base58-encoded data and returns nil if the input
+// contains a character outside the Base58 alphabet.
 func Base58Decode(input []byte) []byte {
+	if len(input) == 0 {
+		return nil
+	}
+
 	result := big.NewInt(0)
 
 	for _, b := range input {
 		charIndex := bytes.IndexByte(b58Alphabet, b)
+		if charIndex < 0 {
+			return nil
+		}
 		result.Mul(result, big.NewInt(58))
 		result.Add(result, big.NewInt(int64(charIndex)))
 	}

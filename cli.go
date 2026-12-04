@@ -19,6 +19,7 @@ func (cli *CLI) printUsage() {
 	fmt.Println("  createblockchain -address ADDRESS - Create a blockchain and send genesis block reward to ADDRESS")
 	fmt.Println("  createwallet - Generates a new key-pair and saves it into the wallet file")
 	fmt.Println("  getbalance -address ADDRESS - Get balance of ADDRESS")
+	fmt.Println("  getallbalances - Get balances of all addresses")
 	fmt.Println("  listaddresses - Lists all addresses from the wallet file")
 	fmt.Println("  printchain - Print all the blocks of the blockchain")
 	fmt.Println("  reindexutxo - Rebuilds the UTXO set")
@@ -37,6 +38,7 @@ func (cli *CLI) Run() {
 	cli.validateArgs()
 
 	getBalanceCmd := flag.NewFlagSet("getbalance", flag.ExitOnError)
+	getAllBalancesCmd := flag.NewFlagSet("getallbalances", flag.ExitOnError)
 	createBlockchainCmd := flag.NewFlagSet("createblockchain", flag.ExitOnError)
 	createWalletCmd := flag.NewFlagSet("createwallet", flag.ExitOnError)
 	listAddressesCmd := flag.NewFlagSet("listaddresses", flag.ExitOnError)
@@ -56,6 +58,11 @@ func (cli *CLI) Run() {
 	switch os.Args[1] {
 	case "getbalance":
 		err := getBalanceCmd.Parse(os.Args[2:])
+		if err != nil {
+			log.Panic(err)
+		}
+	case "getallbalances":
+		err := getAllBalancesCmd.Parse(os.Args[2:])
 		if err != nil {
 			log.Panic(err)
 		}
@@ -112,6 +119,10 @@ func (cli *CLI) Run() {
 		cli.getBalance(*getBalanceAddress)
 	}
 
+	if getAllBalancesCmd.Parsed() {
+		cli.getAllBalances()
+	}
+
 	if createWalletCmd.Parsed() {
 		cli.createWallet()
 	}
@@ -155,6 +166,21 @@ func (cli *CLI) getBalance(address string) {
 	}
 
 	fmt.Printf("Balance of '%s': %d\n", address, balance)
+}
+
+func (cli *CLI) getAllBalances() {
+	client := blockchain.NewClient(cli.nodeID)
+	defer client.Close()
+
+	for _, addr := range client.ListAddresses() {
+		balance, err := client.GetBalance(addr)
+		if err != nil {
+			fmt.Printf("Could not get balance of '%s': %v\n", addr, err)
+			continue
+		}
+
+		fmt.Printf("Balance of '%s': %d\n", addr, balance)
+	}
 }
 
 func (cli *CLI) createWallet() {
@@ -204,7 +230,6 @@ func (cli *CLI) reindexUTXO() {
 }
 
 func (cli *CLI) send(from string, to string, amount int, mineInstantly bool) {
-
 	if mineInstantly {
 		client := blockchain.NewClient(cli.nodeID)
 		defer client.Close()

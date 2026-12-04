@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-const minTransactionsPerBlock = 2
+const minTransactionsPerBlock = 1
 
 type MemoryPool struct {
 	transactions map[string]*Transaction
@@ -43,7 +43,7 @@ func (memPool *MemoryPool) HasEnoughForBlock() bool {
 func (memPool *MemoryPool) GetValidTransactionsForBlock(bc *Blockchain) []*Transaction {
 	var validTransactions []*Transaction
 	for _, tx := range memPool.transactions {
-		if tx.Verify(bc.FindReferencedTransactions(tx)) == true {
+		if bc.VerifyTransaction(tx) {
 			validTransactions = append(validTransactions, tx)
 		}
 	}

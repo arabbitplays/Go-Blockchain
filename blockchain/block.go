@@ -16,7 +16,9 @@ type Block struct {
 	Height        int
 }
 
-func NewBlock(transactions []*Transaction, prevBlockHash []byte, height int) *Block {
+const genesisCoinbaseData = "Didicado mi cariña, mi esperanza y mi estrella"
+
+func newBlock(transactions []*Transaction, prevBlockHash []byte, height int) *Block {
 	block := &Block{time.Now().Unix(), transactions, prevBlockHash, []byte{}, 0, height}
 
 	pow := NewProofOfWork(block)
@@ -27,11 +29,15 @@ func NewBlock(transactions []*Transaction, prevBlockHash []byte, height int) *Bl
 	return block
 }
 
-func (block *Block) HashTransactions() []byte {
+func newGenesisBlock(address string) *Block {
+	coinbase := NewCoinbaseTX(address, genesisCoinbaseData)
+	return newBlock([]*Transaction{coinbase}, []byte{}, 0)
+}
+
+func (block *Block) hashTransactions() []byte {
 	var transactions [][]byte
 	for _, tx := range block.Transactions {
-		serializedTX, _ := tx.Serialize()
-		transactions = append(transactions, serializedTX)
+		transactions = append(transactions, tx.hashableData())
 	}
 
 	merkleTree := newMerkleTree(transactions)
