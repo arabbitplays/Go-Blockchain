@@ -87,10 +87,10 @@ func (bc *Blockchain) GetBlockHashes() [][]byte {
 	return hashes
 }
 
-func (bc *Blockchain) FindUTXO() map[string]TXOutputs {
+func (bc *Blockchain) FindUTXO() []utxo {
 	iter := bc.Iterator()
 
-	utxo := make(map[string]TXOutputs)
+	var utxos []utxo
 	spentTXOs := make(map[string][]int)
 
 	for {
@@ -109,9 +109,8 @@ func (bc *Blockchain) FindUTXO() map[string]TXOutputs {
 					}
 				}
 
-				outs := utxo[txID]
-				outs.Outputs = append(outs.Outputs, out)
-				utxo[txID] = outs
+				utxo := utxo{tx.ID, outIdx, out}
+				utxos = append(utxos, utxo)
 			}
 
 			if IsCoinbaseTX(tx) == false {
@@ -127,5 +126,5 @@ func (bc *Blockchain) FindUTXO() map[string]TXOutputs {
 		}
 	}
 
-	return utxo
+	return utxos
 }
