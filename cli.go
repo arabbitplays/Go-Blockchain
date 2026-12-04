@@ -59,6 +59,6 @@ func (cli *CLI) cliNode(nodeID string) {
 }
 
 func (cli *CLI) miningNode(nodeID string, miningAddress string) {
-	// node := blockchain_network.NewMinerNode(nodeID, miningAddress)
-	// node.Run()
+	node := blockchain_network.NewMinerNode(nodeID, miningAddress)
+	node.Run()
 }

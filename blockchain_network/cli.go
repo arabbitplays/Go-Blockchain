@@ -175,7 +175,12 @@ func (cli *CLI) createWallet() {
 }
 
 func (cli *CLI) listAddresses() {
-	for _, address := range cli.client.ListAddresses() {
+	addresses := cli.client.ListAddresses()
+	if len(addresses) == 0 {
+		fmt.Println("No addresses found")
+	}
+
+	for _, address := range addresses {
 		fmt.Printf("%s\n", address)
 	}
 }
