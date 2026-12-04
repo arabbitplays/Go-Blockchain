@@ -8,6 +8,8 @@ import (
 	"example.com/blockchainApp/network"
 )
 
+const genesisAddress = "154DM8ef4YhkRndvSkZkhQP3MuWTodpv95"
+
 type Node struct {
 	nodeID        string
 	server        *network.Server
@@ -28,7 +30,7 @@ func NewNode(nodeID string, miningAddress string) *Node {
 	server := network.NewServer(nodeAddress)
 
 	knownNodes := []string{"localhost:3000"}
-	bc := blockchain.Open(nodeID)
+	bc := OpenOrCreateBlockchain(nodeID)
 
 	node := Node{nodeID, server, knownNodes, miningAddress, bc, [][]byte{}, blockchain.NewMemoryPool()}
 
@@ -40,6 +42,27 @@ func NewNode(nodeID string, miningAddress string) *Node {
 	server.RegisterHandler(transactionCmd, node.HandleTransactionCommand)
 
 	return &node
+}
+
+func OpenOrCreateBlockchain(nodeID string) *blockchain.Blockchain {
+	bc, err := blockchain.Open(nodeID)
+	if err == nil {
+		return bc
+	}
+	bc, err = blockchain.CreateFromGenesis(nodeID)
+	if err == nil {
+		log.Printf("Created a new blockchain for node ID %s from genesis DB\n", nodeID)
+		return bc
+	}
+	bc, err = blockchain.Create(nodeID, genesisAddress)
+	if err == nil {
+		blockchain.CopyFile(fmt.Sprintf(blockchain.DBFile, nodeID), blockchain.GenesisDBFile)
+		log.Println("Created a genesis DB")
+		log.Printf("Created a new blockchain for node ID %s\n", nodeID)
+		return bc
+	}
+	log.Panic(err)
+	return nil
 }
 
 func (node *Node) Run() {

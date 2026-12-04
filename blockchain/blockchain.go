@@ -18,7 +18,8 @@ type Blockchain struct {
 	db  *bolt.DB
 }
 
-const dbFile = "blockchain_%s.db"
+const GenesisDBFile = "genesis.db"
+const DBFile = "blockchain_%s.db"
 const blocksBucket = "blocks"
 
 // dataDir is the directory where blockchain and wallet files are stored.
@@ -71,11 +72,27 @@ func (bc *Blockchain) AddBlock(newBlock *Block) error {
 	return err
 }
 
-func Create(nodeID string, address string) *Blockchain {
-	dbFile := dataFilePath(fmt.Sprintf(dbFile, nodeID))
+func CreateFromGenesis(nodeID string) (*Blockchain, error) {
+	if dbExists(GenesisDBFile) == false {
+		return nil, fmt.Errorf("No genesis DB exists!")
+	}
+
+	dbFile := dataFilePath(fmt.Sprintf(DBFile, nodeID))
 	if dbExists(dbFile) {
-		fmt.Println("Blockchain already exists!")
-		os.Exit(1)
+		return nil, fmt.Errorf("Blockchain %s already exists!", dbFile)
+	}
+
+	_, err := CopyFile(GenesisDBFile, dbFile)
+	if err != nil {
+		return nil, err
+	}
+	return Open(nodeID)
+}
+
+func Create(nodeID string, address string) (*Blockchain, error) {
+	dbFile := dataFilePath(fmt.Sprintf(DBFile, nodeID))
+	if dbExists(dbFile) {
+		return nil, fmt.Errorf("Blockchain %s already exists!", dbFile)
 	}
 
 	db, err := bolt.Open(dbFile, 0600, nil)
@@ -117,14 +134,13 @@ func Create(nodeID string, address string) *Blockchain {
 	utxoSet := NewUTXOSet(&bc)
 	utxoSet.Reindex()
 
-	return &bc
+	return &bc, nil
 }
 
-func Open(nodeID string) *Blockchain {
-	dbFile := dataFilePath(fmt.Sprintf(dbFile, nodeID))
+func Open(nodeID string) (*Blockchain, error) {
+	dbFile := dataFilePath(fmt.Sprintf(DBFile, nodeID))
 	if dbExists(dbFile) == false {
-		fmt.Println("Blockchain does not exist, create one first!")
-		os.Exit(1)
+		return nil, fmt.Errorf("Blockchain %s does not exist, create one first!", dbFile)
 	}
 
 	db, err := bolt.Open(dbFile, 0600, nil)
@@ -146,7 +162,7 @@ func Open(nodeID string) *Blockchain {
 
 	bc := Blockchain{tip, db}
 
-	return &bc
+	return &bc, nil
 }
 
 func (bc *Blockchain) Close() {
@@ -154,7 +170,7 @@ func (bc *Blockchain) Close() {
 }
 
 func Destroy(nodeID string) {
-	filename := dataFilePath(fmt.Sprintf(dbFile, nodeID))
+	filename := dataFilePath(fmt.Sprintf(DBFile, nodeID))
 	os.Remove(filename)
 }
 

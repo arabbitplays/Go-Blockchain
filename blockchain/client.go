@@ -29,7 +29,7 @@ func (client *Client) CreateBlockchain(address string) {
 		log.Panicf("Invalid address %q", address)
 	}
 
-	client.blockchain = Create(client.nodeID, address)
+	client.blockchain, _ = Create(client.nodeID, address)
 	client.utxoSet = NewUTXOSet(client.blockchain)
 	client.utxoSet.Reindex()
 }
