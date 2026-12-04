@@ -33,7 +33,7 @@ func (bc *Blockchain) GetBlock(hash []byte) (*Block, error) {
 	return block, nil
 }
 
-func (bc *Blockchain) getLastBlock() (*Block, error) {
+func (bc *Blockchain) GetLastBlock() (*Block, error) {
 	var lastBlock *Block
 
 	err := bc.db.View(func(tx *bolt.Tx) error {
@@ -64,7 +64,7 @@ func (bc *Blockchain) getLastBlock() (*Block, error) {
 }
 
 func (bc *Blockchain) GetHeight() int {
-	lastBlock, err := bc.getLastBlock()
+	lastBlock, err := bc.GetLastBlock()
 	if err != nil {
 		return 0
 	}

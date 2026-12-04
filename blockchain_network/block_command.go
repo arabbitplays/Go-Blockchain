@@ -47,8 +47,10 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 
 	fmt.Printf("Received block %s\n", hex.EncodeToString(block.Hash))
 
-	// TODO vlaidate block (and that it is the next one)
-	node.blockchain.AddBlock(block)
+	if validateNextBlock(node.blockchain, block) {
+		node.blockchain.AddBlock(block)
+	}
+
 	if len(node.blocksInTransit) > 0 {
 		node.RequestNextBlockInTransit(payload.AddrFrom)
 	} else {
@@ -57,4 +59,22 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 	}
 
 	return nil
+}
+
+func validateNextBlock(bc *blockchain.Blockchain, block *blockchain.Block) bool {
+	lastBlock, err := bc.GetLastBlock()
+	if err != nil {
+		return false
+	}
+
+	if bytes.Equal(lastBlock.Hash, block.PrevBlockHash) == false || lastBlock.Height+1 != block.Height {
+		return false
+	}
+
+	pow := blockchain.NewProofOfWork(block)
+	if pow.Validate() == false {
+		return false
+	}
+
+	return true
 }

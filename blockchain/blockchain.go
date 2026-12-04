@@ -42,7 +42,7 @@ func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 		}
 	}
 
-	lastBlock, err := bc.getLastBlock()
+	lastBlock, err := bc.GetLastBlock()
 	if err != nil {
 		return nil, err
 	}

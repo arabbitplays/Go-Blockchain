@@ -5,6 +5,7 @@ import (
 	"encoding/gob"
 	"fmt"
 
+	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
 )
 
@@ -41,9 +42,9 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 	fmt.Printf("Received inventory with %d items\n", len(payload.Items))
 
 	if payload.ItemType == itemTypeBlock {
-		node.blocksInTransit = payload.Items
+		unknownBlocks := filterOutKnownBlocks(node.blockchain, payload.Items)
+		node.blocksInTransit = unknownBlocks
 		node.RequestNextBlockInTransit(payload.AddrFrom)
-
 	} else if payload.ItemType == itemTypeTransaction {
 		// TODO handle multple transactions here
 		txID := payload.Items[0]
@@ -55,7 +56,22 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 	return nil
 }
 
+func filterOutKnownBlocks(bc *blockchain.Blockchain, block_hashes [][]byte) [][]byte {
+	var unknownBlocks [][]byte
+	for _, hash := range block_hashes {
+		_, err := bc.GetBlock(hash)
+		if err != nil {
+			unknownBlocks = append(unknownBlocks, hash)
+		}
+	}
+	return unknownBlocks
+}
+
 func (node *Node) RequestNextBlockInTransit(address string) {
+	if len(node.blocksInTransit) == 0 {
+		return
+	}
+
 	hash := node.blocksInTransit[0]
 	// TODO load data from different nodes
 	node.SendGetDataCommand(address, itemTypeBlock, hash)
