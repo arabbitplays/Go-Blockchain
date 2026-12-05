@@ -9,24 +9,23 @@ import (
 )
 
 type CLI struct {
-	client *blockchain.Client
-	node   *Node
+	nodeID     string
+	blockchain *blockchain.Blockchain
+	utxoSet    *blockchain.UTXOSet
+	node       *Node
 }
 
 func NewCLI(node *Node) *CLI {
 	return &CLI{
-		client: blockchain.NewClient(node.nodeID, node.blockchain),
-		node:   node,
+		nodeID:     node.nodeID,
+		blockchain: node.blockchain,
+		utxoSet:    blockchain.NewUTXOSet(node.blockchain),
+		node:       node,
 	}
-}
-
-func NewStandaloneCLI(nodeID string, bc *blockchain.Blockchain) *CLI {
-	return &CLI{client: blockchain.NewClient(nodeID, bc)}
 }
 
 func (cli *CLI) printUsage() {
 	fmt.Println("Usage:")
-	fmt.Println("  createblockchain -address ADDRESS - Create a blockchain and send genesis block reward to ADDRESS")
 	fmt.Println("  createwallet - Generates a new key-pair and saves it into the wallet file")
 	fmt.Println("  getbalance -address ADDRESS - Get balance of ADDRESS")
 	fmt.Println("  getallbalances - Get balances of all addresses")
@@ -51,7 +50,6 @@ func (cli *CLI) Dispatch(args []string) {
 
 	getBalanceCmd := flag.NewFlagSet("getbalance", flag.ContinueOnError)
 	getAllBalancesCmd := flag.NewFlagSet("getallbalances", flag.ContinueOnError)
-	createBlockchainCmd := flag.NewFlagSet("createblockchain", flag.ContinueOnError)
 	createWalletCmd := flag.NewFlagSet("createwallet", flag.ContinueOnError)
 	listAddressesCmd := flag.NewFlagSet("listaddresses", flag.ContinueOnError)
 	printChainCmd := flag.NewFlagSet("printchain", flag.ContinueOnError)
@@ -59,7 +57,6 @@ func (cli *CLI) Dispatch(args []string) {
 	sendCmd := flag.NewFlagSet("send", flag.ContinueOnError)
 
 	getBalanceAddress := getBalanceCmd.String("address", "", "The address to get balance for")
-	createBlockchainAddress := createBlockchainCmd.String("address", "", "The address to send genesis block reward to")
 	sendFrom := sendCmd.String("from", "", "Source wallet address")
 	sendTo := sendCmd.String("to", "", "Destination wallet address")
 	sendAmount := sendCmd.Int("amount", 0, "Amount to send")
@@ -74,11 +71,6 @@ func (cli *CLI) Dispatch(args []string) {
 	case "getallbalances":
 		if err := getAllBalancesCmd.Parse(args[1:]); err != nil {
 			log.Printf("getallbalances: %v", err)
-			return
-		}
-	case "createblockchain":
-		if err := createBlockchainCmd.Parse(args[1:]); err != nil {
-			log.Printf("createblockchain: %v", err)
 			return
 		}
 	case "createwallet":
@@ -110,10 +102,6 @@ func (cli *CLI) Dispatch(args []string) {
 		cli.printUsage()
 	}
 
-	if createBlockchainCmd.Parsed() {
-		cli.createBlockchain(*createBlockchainAddress)
-	}
-
 	if getBalanceCmd.Parsed() {
 		cli.getBalance(*getBalanceAddress)
 	}
@@ -143,13 +131,8 @@ func (cli *CLI) Dispatch(args []string) {
 	}
 }
 
-func (cli *CLI) createBlockchain(address string) {
-	cli.client.CreateBlockchain(address)
-	fmt.Println("Done!")
-}
-
 func (cli *CLI) getBalance(address string) {
-	balance, err := cli.client.GetBalance(address)
+	balance, err := cli.balance(address)
 	if err != nil {
 		log.Printf("getbalance: %v", err)
 		return
@@ -158,9 +141,28 @@ func (cli *CLI) getBalance(address string) {
 	fmt.Printf("Balance of '%s': %d\n", address, balance)
 }
 
+func (cli *CLI) balance(address string) (int, error) {
+	if !blockchain.ValidateAddress(address) {
+		return 0, fmt.Errorf("ERROR: Address is not valid")
+	}
+
+	publicKeyHash := blockchain.GetPubKeyHashFromAddress([]byte(address))
+	unspentOutputs, err := cli.utxoSet.FindUnspentOutputs(publicKeyHash)
+	if err != nil {
+		return 0, err
+	}
+
+	balance := 0
+	for _, out := range unspentOutputs {
+		balance += out.Value
+	}
+
+	return balance, nil
+}
+
 func (cli *CLI) getAllBalances() {
-	for _, addr := range cli.client.ListAddresses() {
-		balance, err := cli.client.GetBalance(addr)
+	for _, addr := range cli.addresses() {
+		balance, err := cli.balance(addr)
 		if err != nil {
 			fmt.Printf("Could not get balance of '%s': %v\n", addr, err)
 			continue
@@ -171,11 +173,18 @@ func (cli *CLI) getAllBalances() {
 }
 
 func (cli *CLI) createWallet() {
-	fmt.Printf("Your new address: %s", cli.client.CreateWallet())
+	fmt.Printf("Your new address: %s", cli.newWallet())
+}
+
+func (cli *CLI) newWallet() string {
+	walletRepo := blockchain.NewWalletRepo(cli.nodeID)
+	wallet := walletRepo.CreateNewWallet()
+
+	return string(wallet.GetAddress())
 }
 
 func (cli *CLI) listAddresses() {
-	addresses := cli.client.ListAddresses()
+	addresses := cli.addresses()
 	if len(addresses) == 0 {
 		fmt.Println("No addresses found")
 	}
@@ -185,8 +194,17 @@ func (cli *CLI) listAddresses() {
 	}
 }
 
+func (cli *CLI) addresses() []string {
+	walletRepo := blockchain.NewWalletRepo(cli.nodeID)
+	return walletRepo.GetAddresses()
+}
+
 func (cli *CLI) printChain() {
-	for _, block := range cli.client.Blocks() {
+	iter := cli.blockchain.Iterator()
+
+	for {
+		block := iter.Next()
+
 		fmt.Printf("Prev. hash: %x\n", block.PrevBlockHash)
 		fmt.Printf("Hash: %x\n", block.Hash)
 		fmt.Printf("PoW: %t\n", blockchain.NewProofOfWork(block).Validate())
@@ -202,30 +220,50 @@ func (cli *CLI) printChain() {
 			}
 		}
 		fmt.Println()
+
+		if len(block.PrevBlockHash) == 0 {
+			break
+		}
 	}
 }
 
 func (cli *CLI) reindexUTXO() {
-	cli.client.ReindexUTXO()
+	if err := cli.utxoSet.Reindex(); err != nil {
+		log.Printf("reindexutxo: %v", err)
+	}
 }
 
 func (cli *CLI) send(from string, to string, amount int, mineInstantly bool) {
-	if mineInstantly {
-		if err := cli.client.Send(from, to, amount); err != nil {
-			log.Printf("send: %v", err)
-		}
-		return
-	}
-
-	if cli.node == nil {
+	if !mineInstantly && cli.node == nil {
 		log.Print("send without -mine requires a running node")
 		return
 	}
 
-	tx, err := blockchain.CreateUTXOTransaction(cli.node.blockchain, cli.node.nodeID, from, to, amount)
+	tx, err := blockchain.NewUTXOTransaction(cli.nodeID, from, to, amount, cli.blockchain)
 	if err != nil {
 		log.Printf("send: %v", err)
 		return
 	}
+
+	if mineInstantly {
+		cbtx := blockchain.NewCoinbaseTX(from, "")
+		block, err := cli.blockchain.MineBlock([]*blockchain.Transaction{cbtx, tx})
+		if err != nil {
+			log.Printf("send: %v", err)
+			return
+		}
+
+		// TODO bundle these into one transaction or add tip marker to utxo set
+		if err := cli.blockchain.AddBlock(block); err != nil {
+			log.Printf("send: %v", err)
+			return
+		}
+		if err := cli.utxoSet.Update(block); err != nil {
+			log.Printf("send: %v", err)
+			return
+		}
+		return
+	}
+
 	cli.node.SendTransactionCommand(cli.node.knownNodes[0], tx)
 }

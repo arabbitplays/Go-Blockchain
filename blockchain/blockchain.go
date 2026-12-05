@@ -27,9 +27,15 @@ const blocksBucket = "blocks"
 // Tests override it so they do not write into the package directory.
 var dataDir = "."
 
+// TODO replace this by blockchain options
 // SetDataDir changes the directory used for blockchain and wallet files.
 func SetDataDir(dir string) {
 	dataDir = dir
+}
+
+// DataDir returns the directory used for blockchain and wallet files.
+func DataDir() string {
+	return dataDir
 }
 
 func dataFilePath(name string) string {

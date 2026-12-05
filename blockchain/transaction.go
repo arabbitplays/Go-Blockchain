@@ -120,6 +120,13 @@ func NewCoinbaseTX(to string, data string) *Transaction {
 }
 
 func NewUTXOTransaction(nodeID string, from string, to string, amount int, bc *Blockchain) (*Transaction, error) {
+	if !ValidateAddress(from) {
+		return nil, fmt.Errorf("ERROR: Sender address is not valid")
+	}
+	if !ValidateAddress(to) {
+		return nil, fmt.Errorf("ERROR: Recipient address is not valid")
+	}
+
 	var inputs []TXInput
 	var outputs []TXOutput
 
