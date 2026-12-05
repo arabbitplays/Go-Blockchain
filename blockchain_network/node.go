@@ -16,10 +16,10 @@ type Node struct {
 	knownNodes    []string
 	miningAddress string
 
-	blockchain            *blockchain.Blockchain
-	blocksInTransit       [][]byte
-	transactionsInTransit [][]byte
-	memPool               *blockchain.MemoryPool
+	blockchain *blockchain.Blockchain
+	memPool    *blockchain.MemoryPool
+
+	transitWorker *TransitWorker
 }
 
 func NewNode(nodeID string, miningAddress string) *Node {
@@ -30,10 +30,19 @@ func NewNode(nodeID string, miningAddress string) *Node {
 	nodeAddress := fmt.Sprintf("localhost:%s", nodeID)
 	server := network.NewServer(nodeAddress)
 
-	knownNodes := []string{"localhost:3000"}
 	bc := OpenOrCreateBlockchain(nodeID)
 
-	node := Node{nodeID, server, knownNodes, miningAddress, bc, [][]byte{}, [][]byte{}, blockchain.NewMemoryPool()}
+	node := Node{
+		nodeID:        nodeID,
+		server:        server,
+		knownNodes:    []string{"localhost:3000"},
+		miningAddress: miningAddress,
+		blockchain:    bc,
+		memPool:       blockchain.NewMemoryPool(),
+	}
+
+	transitWorker := NewTransitWorker(3, node.SendGetDataCommand)
+	node.transitWorker = transitWorker
 
 	server.RegisterHandler(versionCmd, node.HandleVersionCommand)
 	server.RegisterHandler(getBlocksCmd, node.HandleGetBlocksCommand)
@@ -69,6 +78,8 @@ func OpenOrCreateBlockchain(nodeID string) *blockchain.Blockchain {
 func (node *Node) Run() {
 	node.server.Start()
 	defer node.Close()
+
+	go node.transitWorker.Run()
 
 	if node.server.Address != node.knownNodes[0] {
 		node.SendVersionCommand(node.knownNodes[0])

@@ -43,12 +43,10 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 
 	if payload.ItemType == itemTypeBlock {
 		unknownBlocks := filterOutKnownBlocks(node.blockchain, payload.Items)
-		node.blocksInTransit = append(node.blocksInTransit, unknownBlocks...)
-		node.RequestNextBlockInTransit(payload.AddrFrom)
+		node.transitWorker.AddBlocks(payload.AddrFrom, unknownBlocks)
 	} else if payload.ItemType == itemTypeTransaction {
 		unknownTransactions := filterOutKnownTransactions(node.memPool, payload.Items)
-		node.transactionsInTransit = append(node.transactionsInTransit, unknownTransactions...)
-		node.RequestNextTransactionInTransit(payload.AddrFrom)
+		node.transitWorker.AddTransactions(payload.AddrFrom, unknownTransactions)
 	}
 
 	return nil
@@ -73,27 +71,4 @@ func filterOutKnownTransactions(memPool *blockchain.MemoryPool, transactionIDs [
 		}
 	}
 	return unknownTransactions
-}
-
-func (node *Node) RequestNextBlockInTransit(address string) {
-	if len(node.blocksInTransit) == 0 {
-		return
-	}
-
-	hash := node.blocksInTransit[0]
-	// TODO load data from different nodes
-	node.SendGetDataCommand(address, itemTypeBlock, hash)
-
-	node.blocksInTransit = node.blocksInTransit[1:]
-}
-
-func (node *Node) RequestNextTransactionInTransit(address string) {
-	if len(node.transactionsInTransit) == 0 {
-		return
-	}
-
-	hash := node.transactionsInTransit[0]
-	node.SendGetDataCommand(address, itemTypeTransaction, hash)
-
-	node.transactionsInTransit = node.transactionsInTransit[1:]
 }

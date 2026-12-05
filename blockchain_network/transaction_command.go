@@ -67,10 +67,6 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 		}
 	}
 
-	if len(node.transactionsInTransit) > 0 {
-		node.RequestNextTransactionInTransit(payload.AddrFrom)
-	}
-
 	return nil
 }
 

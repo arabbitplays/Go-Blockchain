@@ -49,11 +49,7 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 
 	if validateNextBlock(node.blockchain, block) {
 		node.blockchain.AddBlock(block)
-	}
 
-	if len(node.blocksInTransit) > 0 {
-		node.RequestNextBlockInTransit(payload.AddrFrom)
-	} else {
 		utxo := blockchain.NewUTXOSet(node.blockchain)
 		utxo.Reindex() // TODO use update here or trigger on explicit reorganisation
 	}
