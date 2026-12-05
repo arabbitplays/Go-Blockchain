@@ -45,13 +45,20 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 		return err
 	}
 
-	fmt.Printf("Received block %s\n", hex.EncodeToString(block.Hash))
+	// check if the block is already known
+	if _, err = node.blockchain.GetBlock(block.Hash); err == nil {
+		return nil
+	}
+
+	fmt.Printf("Received new block %s\n", hex.EncodeToString(block.Hash))
 
 	if validateNextBlock(node.blockchain, block) {
 		node.blockchain.AddBlock(block)
 
 		utxo := blockchain.NewUTXOSet(node.blockchain)
 		utxo.Reindex() // TODO use update here or trigger on explicit reorganisation
+
+		node.broadcastBlock(block)
 	}
 
 	return nil
