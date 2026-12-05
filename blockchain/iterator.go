@@ -19,7 +19,6 @@ func (bc *Blockchain) Iterator() *Iterator {
 func (iter *Iterator) Next() *Block {
 	var block *Block
 
-	// TODO error handling with transactions?
 	_ = iter.db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(blocksBucket))
 		encodedBlock := b.Get(iter.currentHash)

@@ -18,6 +18,7 @@ type transactionPayload struct {
 }
 
 func (node *Node) SendTransactionCommandToCentralNode(from string, to string, amount int) {
+	// TODO kill this
 	node.server.Start()
 	defer node.server.Stop()
 
@@ -97,6 +98,10 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 			}
 
 		}
+	}
+
+	if len(node.transactionsInTransit) > 0 {
+		node.RequestNextTransactionInTransit(payload.AddrFrom)
 	}
 
 	return nil

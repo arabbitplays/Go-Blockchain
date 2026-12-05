@@ -14,8 +14,9 @@ import (
 )
 
 type Blockchain struct {
-	tip []byte
-	db  *bolt.DB
+	tip       []byte
+	tipHeight int
+	db        *bolt.DB
 }
 
 const GenesisDBFile = "genesis.db"
@@ -51,6 +52,8 @@ func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 	return newBlock, nil
 }
 
+// Adds a block to the blockchain database and updates the tip if the block is the tip of the longest subchain
+// Does not validate, it assumes, that the block has a predecessor in the database and a valid proof of work
 func (bc *Blockchain) AddBlock(newBlock *Block) error {
 	err := bc.db.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(blocksBucket))
@@ -60,12 +63,15 @@ func (bc *Blockchain) AddBlock(newBlock *Block) error {
 			return err
 		}
 
-		err = b.Put([]byte("l"), newBlock.Hash)
-		if err != nil {
-			return err
-		}
+		if newBlock.Height > bc.tipHeight {
+			err = b.Put([]byte("l"), newBlock.Hash)
+			if err != nil {
+				return err
+			}
 
-		bc.tip = newBlock.Hash
+			bc.tip = newBlock.Hash
+			bc.tipHeight = newBlock.Height
+		}
 
 		return nil
 	})
@@ -129,7 +135,7 @@ func Create(nodeID string, address string) (*Blockchain, error) {
 		log.Panic(err)
 	}
 
-	bc := Blockchain{tip, db}
+	bc := Blockchain{tip: tip, tipHeight: genesis.Height, db: db}
 
 	utxoSet := NewUTXOSet(&bc)
 	utxoSet.Reindex()
@@ -149,10 +155,32 @@ func Open(nodeID string) (*Blockchain, error) {
 	}
 
 	var tip []byte
+	var tipHeight int
 
-	err = db.Update(func(tx *bolt.Tx) error {
+	err = db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(blocksBucket))
-		tip = b.Get([]byte("l"))
+		if b == nil {
+			return fmt.Errorf("bucket %q not found", blocksBucket)
+		}
+
+		lastHash := b.Get([]byte("l"))
+		if len(lastHash) == 0 {
+			return errors.New("last block hash not found")
+		}
+		// b.Get returns memory owned by the transaction, so copy it before
+		// the transaction ends.
+		tip = append([]byte(nil), lastHash...)
+
+		blockData := b.Get(tip)
+		if len(blockData) == 0 {
+			return fmt.Errorf("block %x not found", tip)
+		}
+
+		lastBlock, err := DeserializeBlock(blockData)
+		if err != nil {
+			return err
+		}
+		tipHeight = lastBlock.Height
 
 		return nil
 	})
@@ -160,7 +188,7 @@ func Open(nodeID string) (*Blockchain, error) {
 		log.Panic(err)
 	}
 
-	bc := Blockchain{tip, db}
+	bc := Blockchain{tip: tip, tipHeight: tipHeight, db: db}
 
 	return &bc, nil
 }

@@ -55,19 +55,19 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 		node.RequestNextBlockInTransit(payload.AddrFrom)
 	} else {
 		utxo := blockchain.NewUTXOSet(node.blockchain)
-		utxo.Reindex() // TODP use update here
+		utxo.Reindex() // TODO use update here or trigger on explicit reorganisation
 	}
 
 	return nil
 }
 
 func validateNextBlock(bc *blockchain.Blockchain, block *blockchain.Block) bool {
-	lastBlock, err := bc.GetLastBlock()
+	prevBlock, err := bc.GetBlock(block.PrevBlockHash)
 	if err != nil {
 		return false
 	}
 
-	if bytes.Equal(lastBlock.Hash, block.PrevBlockHash) == false || lastBlock.Height+1 != block.Height {
+	if prevBlock.Height+1 != block.Height {
 		return false
 	}
 
