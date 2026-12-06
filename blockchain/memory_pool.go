@@ -8,12 +8,14 @@ import (
 const minTransactionsPerBlock = 1
 
 type MemoryPool struct {
+	bc           *Blockchain
+	utxoSet      *UTXOSet
 	transactions map[string]*Transaction
 }
 
-func NewMemoryPool() *MemoryPool {
+func NewMemoryPool(bc *Blockchain, utxo_set *UTXOSet) *MemoryPool {
 	transactions := make(map[string]*Transaction)
-	return &MemoryPool{transactions}
+	return &MemoryPool{bc, utxo_set, transactions}
 }
 
 func (memPool *MemoryPool) Contains(txID []byte) bool {
@@ -40,12 +42,52 @@ func (memPool *MemoryPool) HasEnoughForBlock() bool {
 	return len(memPool.transactions) >= minTransactionsPerBlock
 }
 
-func (memPool *MemoryPool) GetValidTransactionsForBlock(bc *Blockchain) []*Transaction {
-	var validTransactions []*Transaction
+func (memPool *MemoryPool) GetValidTransactionsForBlock() []*Transaction {
+	memPool.removeInvalidTransactions()
+
+	var pickedTransactions []*Transaction
+	spentOutputs := make(map[string]struct{})
+
+Transactions:
 	for _, tx := range memPool.transactions {
-		if bc.VerifyTransaction(tx) {
-			validTransactions = append(validTransactions, tx)
+		spentOutputsOfTx := make(map[string]struct{})
+		for _, in := range tx.Vin {
+			key := encodeUTXOKey(in.TxID, in.Vout)
+			encodedKey := hex.EncodeToString(key)
+
+			if _, seen := spentOutputs[encodedKey]; seen {
+				continue Transactions
+			}
+
+			if _, seen := spentOutputsOfTx[encodedKey]; seen {
+				continue Transactions
+			}
+
+			spentOutputsOfTx[encodedKey] = struct{}{}
+		}
+
+		pickedTransactions = append(pickedTransactions, tx)
+
+		for _, in := range tx.Vin {
+			key := encodeUTXOKey(in.TxID, in.Vout)
+			encodedKey := hex.EncodeToString(key)
+			spentOutputs[encodedKey] = struct{}{}
 		}
 	}
-	return validTransactions
+
+	if len(pickedTransactions) < minTransactionsPerBlock {
+		return []*Transaction{}
+	}
+
+	return pickedTransactions
+}
+
+func (memPool *MemoryPool) removeInvalidTransactions() {
+	for txID, tx := range memPool.transactions {
+		if IsCoinbaseTX(tx) ||
+			memPool.bc.VerifyTransaction(tx) == false {
+
+			delete(memPool.transactions, txID)
+		}
+	}
 }

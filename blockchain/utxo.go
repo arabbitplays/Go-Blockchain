@@ -25,6 +25,7 @@ func (utxo utxo) getKey() []byte {
 
 func encodeUTXOKey(txID []byte, outIdx int) []byte {
 	if len(txID) != txIDLength {
+		// TODO return this error
 		log.Panic("Invalid transaction id length")
 	}
 

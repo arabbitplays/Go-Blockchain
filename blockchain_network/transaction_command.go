@@ -55,7 +55,7 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 			}
 		}
 	} else {
-		if len(node.miningAddress) > 0 && node.memPool.HasEnoughForBlock() {
+		if len(node.miningAddress) > 0 {
 			block, err := node.mineTransactionsInMemPool()
 			if err != nil {
 				return err
@@ -71,9 +71,9 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 }
 
 func (node *Node) mineTransactionsInMemPool() (*blockchain.Block, error) {
-	transactions := node.memPool.GetValidTransactionsForBlock(node.blockchain)
+	transactions := node.memPool.GetValidTransactionsForBlock()
 	if len(transactions) == 0 {
-		fmt.Println("No valid transactions found, waiting for more")
+		fmt.Println("Not enough valid transactions found, waiting for more")
 		return nil, nil
 	}
 

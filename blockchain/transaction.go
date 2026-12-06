@@ -3,7 +3,6 @@ package blockchain
 import (
 	"bytes"
 	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
@@ -12,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"math/big"
 )
 
 const subsidy = 10
@@ -161,8 +159,8 @@ func NewUTXOTransaction(nodeID string, from string, to string, amount int, bc *B
 	}
 
 	tx := Transaction{nil, inputs, outputs}
-	tx.ID = tx.hash()
 	bc.SignTransaction(wallet.PrivateKey, &tx)
+	tx.ID = tx.hash()
 
 	return &tx, nil
 }
@@ -184,51 +182,6 @@ func (tx *Transaction) sign(privateKey ecdsa.PrivateKey, prevTXs map[string]Tran
 		r, s, _ := ecdsa.Sign(rand.Reader, &privateKey, txCopy.ID)
 		tx.Vin[inIdx].Signature = EncodeSignature(r, s)
 	}
-}
-
-func (tx *Transaction) verify(prevTXs map[string]Transaction) bool {
-	if IsCoinbaseTX(tx) {
-		return true
-	}
-
-	txCopy := tx.trimmedCopy()
-	curve := elliptic.P256()
-
-	for inIdx, in := range tx.Vin {
-		prevTX, ok := prevTXs[hex.EncodeToString(in.TxID)]
-		if !ok || in.Vout < 0 || in.Vout >= len(prevTX.Vout) {
-			return false
-		}
-		if len(in.Signature) != 2*coordinateSize || len(in.PubKey) != 2*coordinateSize {
-			return false
-		}
-
-		prevOutput := prevTX.Vout[in.Vout]
-		if !in.UsesKey(prevOutput.PubKeyHash) { // check, that the input has the right public key to spend the output
-			return false
-		}
-		txCopy.Vin[inIdx].PubKey = prevOutput.PubKeyHash
-		txCopy.ID = txCopy.hash()
-		txCopy.Vin[inIdx].PubKey = nil
-
-		r := big.Int{}
-		s := big.Int{}
-		r.SetBytes(in.Signature[:coordinateSize])
-		s.SetBytes(in.Signature[coordinateSize:])
-
-		x := big.Int{}
-		y := big.Int{}
-		x.SetBytes(in.PubKey[:coordinateSize])
-		y.SetBytes(in.PubKey[coordinateSize:])
-
-		rawPubKey := ecdsa.PublicKey{Curve: curve, X: &x, Y: &y}
-
-		if ecdsa.Verify(&rawPubKey, txCopy.ID, &r, &s) == false {
-			return false
-		}
-	}
-
-	return true
 }
 
 func (tx *Transaction) trimmedCopy() *Transaction {

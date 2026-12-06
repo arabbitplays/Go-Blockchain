@@ -17,6 +17,7 @@ type Node struct {
 	miningAddress string
 
 	blockchain *blockchain.Blockchain
+	utxoSet    *blockchain.UTXOSet
 	memPool    *blockchain.MemoryPool
 
 	transitWorker *TransitWorker
@@ -31,6 +32,7 @@ func NewNode(nodeID string, miningAddress string) *Node {
 	server := network.NewServer(nodeAddress)
 
 	bc := OpenOrCreateBlockchain(nodeID)
+	utxoSet := blockchain.NewUTXOSet(bc)
 
 	node := Node{
 		nodeID:        nodeID,
@@ -38,7 +40,8 @@ func NewNode(nodeID string, miningAddress string) *Node {
 		knownNodes:    []string{"localhost:3000"},
 		miningAddress: miningAddress,
 		blockchain:    bc,
-		memPool:       blockchain.NewMemoryPool(),
+		utxoSet:       utxoSet,
+		memPool:       blockchain.NewMemoryPool(bc, utxoSet),
 	}
 
 	transitWorker := NewTransitWorker(3, node.SendGetDataCommand)

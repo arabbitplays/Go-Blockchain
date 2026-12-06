@@ -56,7 +56,7 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 		node.blockchain.AddBlock(block)
 
 		utxo := blockchain.NewUTXOSet(node.blockchain)
-		utxo.Reindex() // TODO use update here or trigger on explicit reorganisation
+		utxo.Update(block) // TODO this is conditional once sidechains are allowed
 
 		node.broadcastBlock(block)
 	}
@@ -65,17 +65,25 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 }
 
 func validateNextBlock(bc *blockchain.Blockchain, block *blockchain.Block) bool {
+
 	prevBlock, err := bc.GetBlock(block.PrevBlockHash)
-	if err != nil {
+	if err != nil || prevBlock.Height+1 != block.Height {
 		return false
 	}
 
-	if prevBlock.Height+1 != block.Height {
+	// TODO remove this once proper sidechain checking is implemented
+	// validation of transactions uses UTXO and prevTX that are found starting from the current tip
+	lastBlock, err := bc.GetLastBlock()
+	if err != nil || bytes.Equal(lastBlock.Hash, prevBlock.Hash) == false {
 		return false
 	}
 
 	pow := blockchain.NewProofOfWork(block)
 	if pow.Validate() == false {
+		return false
+	}
+
+	if bc.VerifyTransactionsForBlock(block.Transactions) == false {
 		return false
 	}
 

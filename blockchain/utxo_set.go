@@ -146,3 +146,24 @@ func (u UTXOSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
 
 	return unspentOutputs, err
 }
+
+func (u UTXOSet) Contains(txID []byte, outIdx int) bool {
+	db := u.blockchain.db
+	var found bool
+
+	err := db.View(func(tx *bolt.Tx) error {
+		b := tx.Bucket([]byte(utxoBucket))
+		if b == nil {
+			return fmt.Errorf("Bucket %s does not exist", utxoBucket)
+		}
+
+		key := encodeUTXOKey(txID, outIdx)
+		found = b.Get(key) != nil
+		return nil
+	})
+	if err != nil {
+		return false
+	}
+
+	return found
+}

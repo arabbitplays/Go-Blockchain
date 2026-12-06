@@ -43,10 +43,8 @@ func dataFilePath(name string) string {
 }
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
-	for _, tx := range transactions {
-		if bc.VerifyTransaction(tx) == false {
-			log.Panic("Transaction has invalid signature")
-		}
+	if bc.VerifyTransactionsForBlock(transactions) == false {
+		return nil, fmt.Errorf("Invalid transactions for mining a block")
 	}
 
 	lastBlock, err := bc.GetLastBlock()
@@ -213,11 +211,6 @@ func dbExists(dbFile string) bool {
 		return false
 	}
 	return true
-}
-
-func (bc *Blockchain) VerifyTransaction(tx *Transaction) bool {
-	referencedTransactions := bc.findReferencedTransactions(tx)
-	return tx.verify(referencedTransactions)
 }
 
 func (bc *Blockchain) SignTransaction(privateKey ecdsa.PrivateKey, tx *Transaction) {
