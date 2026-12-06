@@ -15,10 +15,10 @@ type Block struct {
 
 const genesisCoinbaseData = "Didicado mi cariña, mi esperanza y mi estrella"
 
-func newBlock(transactions []*Transaction, prevBlockHash []byte, height int) *Block {
+func newBlock(transactions []*Transaction, prevBlockHash []byte, height int, powDifficulty int) *Block {
 	block := &Block{time.Now().Unix(), transactions, prevBlockHash, []byte{}, 0, height}
 
-	pow := NewProofOfWork(block)
+	pow := NewProofOfWork(block, powDifficulty)
 	nonce, hash := pow.Run()
 
 	block.Hash = hash[:]
@@ -26,9 +26,9 @@ func newBlock(transactions []*Transaction, prevBlockHash []byte, height int) *Bl
 	return block
 }
 
-func newGenesisBlock(address string) *Block {
-	coinbase := NewCoinbaseTX(address, genesisCoinbaseData)
-	return newBlock([]*Transaction{coinbase}, []byte{}, 0)
+func (bc *Blockchain) newGenesisBlock(address string) *Block {
+	coinbase := bc.NewCoinbaseTX(address, genesisCoinbaseData)
+	return newBlock([]*Transaction{coinbase}, []byte{}, 0, bc.options.POWDifficulty)
 }
 
 func (block *Block) hashTransactions() []byte {

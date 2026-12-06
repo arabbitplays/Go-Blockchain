@@ -10,21 +10,20 @@ import (
 	"example.com/blockchainApp/util"
 )
 
-const targetBits = 20
-
 var (
 	maxNonce = math.MaxInt64
 )
 
 type ProofOfWork struct {
-	block  *Block
-	target *big.Int
+	block      *Block
+	difficulty int
+	target     *big.Int
 }
 
-func NewProofOfWork(block *Block) *ProofOfWork {
+func NewProofOfWork(block *Block, difficulty int) *ProofOfWork {
 	target := big.NewInt(1)
-	target.Lsh(target, uint(256-targetBits))
-	return &ProofOfWork{block, target}
+	target.Lsh(target, uint(256-difficulty))
+	return &ProofOfWork{block, difficulty, target}
 }
 
 func (pow *ProofOfWork) prepareData(nonce int) []byte {
@@ -32,7 +31,7 @@ func (pow *ProofOfWork) prepareData(nonce int) []byte {
 		pow.block.PrevBlockHash,
 		pow.block.hashTransactions(),
 		util.IntToHex(pow.block.Timestamp),
-		util.IntToHex(int64(targetBits)),
+		util.IntToHex(int64(pow.difficulty)),
 		util.IntToHex(int64(nonce))},
 		[]byte{})
 

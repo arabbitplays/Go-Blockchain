@@ -5,8 +5,8 @@ type MinerNode struct {
 	miningAddress string
 }
 
-func NewMinerNode(nodeID string, miningAddress string) *MinerNode {
-	node := NewNode(nodeID, miningAddress)
+func NewMinerNode(dataDir string, nodeID string, miningAddress string) *MinerNode {
+	node := NewNode(dataDir, nodeID, miningAddress)
 	return &MinerNode{node, miningAddress}
 }
 

@@ -5,8 +5,6 @@ import (
 	"fmt"
 )
 
-const minTransactionsPerBlock = 1
-
 type MemoryPool struct {
 	bc           *Blockchain
 	utxoSet      *UTXOSet
@@ -36,10 +34,6 @@ func (memPool *MemoryPool) Add(tx *Transaction) {
 
 func (memPool *MemoryPool) Remove(txID []byte) {
 	delete(memPool.transactions, hex.EncodeToString(txID))
-}
-
-func (memPool *MemoryPool) HasEnoughForBlock() bool {
-	return len(memPool.transactions) >= minTransactionsPerBlock
 }
 
 func (memPool *MemoryPool) GetValidTransactionsForBlock() []*Transaction {
@@ -75,7 +69,7 @@ Transactions:
 		}
 	}
 
-	if len(pickedTransactions) < minTransactionsPerBlock {
+	if len(pickedTransactions) < memPool.bc.options.MinTransactionsPerBlock {
 		return []*Transaction{}
 	}
 

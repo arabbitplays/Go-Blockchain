@@ -9,8 +9,6 @@ import (
 	"example.com/blockchainApp/util"
 )
 
-const genesisAddress = "154DM8ef4YhkRndvSkZkhQP3MuWTodpv95"
-
 type Node struct {
 	nodeID        string
 	server        *network.Server
@@ -24,7 +22,7 @@ type Node struct {
 	transitWorker *TransitWorker
 }
 
-func NewNode(nodeID string, miningAddress string) *Node {
+func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	if miningAddress != "" && !blockchain.ValidateAddress(miningAddress) {
 		log.Panicf("Invalid mining address %q", miningAddress)
 	}
@@ -32,7 +30,7 @@ func NewNode(nodeID string, miningAddress string) *Node {
 	nodeAddress := fmt.Sprintf("localhost:%s", nodeID)
 	server := network.NewServer(nodeAddress)
 
-	bc := OpenOrCreateBlockchain(nodeID)
+	bc := OpenOrCreateBlockchain(dataDir, nodeID)
 	utxoSet := blockchain.NewUTXOSet(bc)
 
 	node := Node{
@@ -58,20 +56,26 @@ func NewNode(nodeID string, miningAddress string) *Node {
 	return &node
 }
 
-func OpenOrCreateBlockchain(nodeID string) *blockchain.Blockchain {
-	bc, err := blockchain.Open(nodeID)
+func OpenOrCreateBlockchain(dataDir string, nodeID string) *blockchain.Blockchain {
+	bc, err := blockchain.Open(dataDir, nodeID)
 	if err == nil {
 		return bc
 	}
-	bc, err = blockchain.CreateFromGenesis(nodeID)
+
+	bc, err = blockchain.CreateFromGenesis(dataDir, nodeID)
 	if err == nil {
 		log.Printf("Created a new blockchain for node ID %s from genesis DB\n", nodeID)
 		return bc
 	}
-	bc, err = blockchain.Create(nodeID, genesisAddress)
+
+	opt := blockchain.NewOptions()
+	bc, err = blockchain.Create(dataDir, nodeID, opt)
 	if err == nil {
-		util.CopyFile(fmt.Sprintf(blockchain.DBFile, nodeID), blockchain.GenesisDBFile)
-		log.Println("Created a genesis DB")
+		if _, copyErr := util.CopyFile(blockchain.DBFilePath(dataDir, nodeID), blockchain.GenesisDBFilePath(dataDir)); copyErr != nil {
+			log.Printf("Failed to create genesis DB: %v", copyErr)
+		} else {
+			log.Println("Created a genesis DB")
+		}
 		log.Printf("Created a new blockchain for node ID %s\n", nodeID)
 		return bc
 	}

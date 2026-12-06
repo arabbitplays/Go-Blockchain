@@ -18,16 +18,16 @@ type testSetup struct {
 func setup(t *testing.T) testSetup {
 	t.Helper()
 
-	previousDataDir := blockchain.DataDir()
-	blockchain.SetDataDir(t.TempDir())
-	t.Cleanup(func() {
-		blockchain.SetDataDir(previousDataDir)
-	})
+	dataDir := t.TempDir()
 
-	cli := &CLI{nodeID: testNodeID}
+	cli := &CLI{dataDir: dataDir, nodeID: testNodeID}
 	addr := cli.newWallet()
 
-	bc, err := blockchain.Create(testNodeID, addr)
+	options := blockchain.NewOptions()
+	options.GenesisAddress = addr
+	options.POWDifficulty = 5
+
+	bc, err := blockchain.Create(dataDir, testNodeID, options)
 	if err != nil {
 		t.Fatalf("create blockchain: %v", err)
 	}
@@ -36,7 +36,7 @@ func setup(t *testing.T) testSetup {
 
 	t.Cleanup(func() {
 		bc.Close()
-		blockchain.Destroy(testNodeID)
+		blockchain.Destroy(dataDir, testNodeID)
 	})
 
 	return testSetup{cli, addr}
@@ -45,12 +45,14 @@ func setup(t *testing.T) testSetup {
 // sendCoins mines a block containing a transfer and the coinbase reward. It
 // mirrors the CLI's -mine path but returns errors so tests can assert them.
 func sendCoins(cli *CLI, from string, to string, amount int) error {
-	tx, err := blockchain.NewUTXOTransaction(cli.nodeID, from, to, amount, cli.blockchain)
+	walletRepo := blockchain.NewWalletRepo(cli.dataDir, cli.nodeID)
+	wallet := walletRepo.GetWallet(from)
+	tx, err := blockchain.NewUTXOTransaction(&wallet, to, amount, cli.blockchain)
 	if err != nil {
 		return err
 	}
 
-	cbtx := blockchain.NewCoinbaseTX(from, "")
+	cbtx := cli.blockchain.NewCoinbaseTX(from, "")
 	block, err := cli.blockchain.MineBlock([]*blockchain.Transaction{cbtx, tx})
 	if err != nil {
 		return err

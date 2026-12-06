@@ -71,7 +71,7 @@ func (node *Node) mineTransactionsInMemPool() (*blockchain.Block, error) {
 		return nil, nil
 	}
 
-	cbtx := blockchain.NewCoinbaseTX(node.miningAddress, "")
+	cbtx := node.blockchain.NewCoinbaseTX(node.miningAddress, "")
 	transactions = append(transactions, cbtx)
 	newBlock, err := node.blockchain.MineBlock(transactions)
 	if err != nil {

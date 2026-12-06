@@ -12,8 +12,6 @@ import (
 	"log"
 )
 
-const subsidy = 10
-
 type Transaction struct {
 	ID   []byte
 	Vin  []TXInput
@@ -67,7 +65,7 @@ func IsCoinbaseTX(tx *Transaction) bool {
 	return len(tx.Vin) == 1 && tx.Vin[0].Vout == -1
 }
 
-func NewCoinbaseTX(to string, data string) *Transaction {
+func (bc *Blockchain) NewCoinbaseTX(to string, data string) *Transaction {
 	if !ValidateAddress(to) {
 		log.Panicf("Invalid address for coinbase transaction: %q", to)
 	}
@@ -85,15 +83,16 @@ func NewCoinbaseTX(to string, data string) *Transaction {
 	publicKeyHash := GetPubKeyHashFromAddress([]byte(to))
 
 	txIn := TXInput{[]byte{}, -1, nil, []byte(data)}
-	txOut := TXOutput{subsidy, publicKeyHash}
+	txOut := TXOutput{bc.options.BlockSubsidy, publicKeyHash}
 	tx := Transaction{nil, []TXInput{txIn}, []TXOutput{txOut}}
 	tx.ID = tx.hash()
 
 	return &tx
 }
 
-func NewUTXOTransaction(nodeID string, from string, to string, amount int, bc *Blockchain) (*Transaction, error) {
-	if !ValidateAddress(from) {
+func NewUTXOTransaction(from *Wallet, to string, amount int, bc *Blockchain) (*Transaction, error) {
+	fromAddr := string(from.GetAddress())
+	if !ValidateAddress(fromAddr) {
 		return nil, fmt.Errorf("ERROR: Sender address is not valid")
 	}
 	if !ValidateAddress(to) {
@@ -104,7 +103,7 @@ func NewUTXOTransaction(nodeID string, from string, to string, amount int, bc *B
 	var outputs []TXOutput
 
 	utxoSet := NewUTXOSet(bc)
-	publicKeyHash := GetPubKeyHashFromAddress([]byte(from))
+	publicKeyHash := GetPubKeyHashFromAddress(from.GetAddress())
 	acc, spendableOutputs, _ := utxoSet.FindSpendableOutputs(publicKeyHash, amount)
 
 	if acc < amount {
@@ -112,14 +111,11 @@ func NewUTXOTransaction(nodeID string, from string, to string, amount int, bc *B
 		return nil, errors.New(msg)
 	}
 
-	walletRepo := NewWalletRepo(nodeID)
-	wallet := walletRepo.GetWallet(from)
-
 	for txIDHex, outIndices := range spendableOutputs {
 		txID, _ := hex.DecodeString(txIDHex)
 
 		for _, outIdx := range outIndices {
-			in := TXInput{txID, outIdx, nil, wallet.PublicKey}
+			in := TXInput{txID, outIdx, nil, from.PublicKey}
 			inputs = append(inputs, in)
 		}
 	}
@@ -129,12 +125,12 @@ func NewUTXOTransaction(nodeID string, from string, to string, amount int, bc *B
 
 	if acc > amount {
 		change := acc - amount
-		changeOutput := *NewTXOutput(change, from)
+		changeOutput := *NewTXOutput(change, fromAddr)
 		outputs = append(outputs, changeOutput)
 	}
 
 	tx := Transaction{nil, inputs, outputs}
-	bc.SignTransaction(wallet.PrivateKey, &tx)
+	bc.SignTransaction(from.PrivateKey, &tx)
 	tx.ID = tx.hash()
 
 	return &tx, nil

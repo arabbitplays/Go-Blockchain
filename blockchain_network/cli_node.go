@@ -12,11 +12,11 @@ type CLINode struct {
 	cli  *CLI
 }
 
-func NewCLINode(nodeID string) *CLINode {
-	node := NewNode(nodeID, "")
+func NewCLINode(dataDir string, nodeID string) *CLINode {
+	node := NewNode(dataDir, nodeID, "")
 	return &CLINode{
 		node: node,
-		cli:  NewCLI(node),
+		cli:  NewCLI(dataDir, node),
 	}
 }
 

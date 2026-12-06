@@ -7,6 +7,8 @@ import (
 	"example.com/blockchainApp/blockchain_network"
 )
 
+const dataDir = "./data"
+
 type CLI struct {
 	nodeID string
 }
@@ -54,11 +56,11 @@ func (cli *CLI) Dispatch(args []string) {
 }
 
 func (cli *CLI) cliNode(nodeID string) {
-	node := blockchain_network.NewCLINode(nodeID)
+	node := blockchain_network.NewCLINode(dataDir, nodeID)
 	node.Run()
 }
 
 func (cli *CLI) miningNode(nodeID string, miningAddress string) {
-	node := blockchain_network.NewMinerNode(nodeID, miningAddress)
+	node := blockchain_network.NewMinerNode(dataDir, nodeID, miningAddress)
 	node.Run()
 }

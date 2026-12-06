@@ -1,6 +1,31 @@
 package blockchain
 
-import "encoding/hex"
+import (
+	"bytes"
+	"encoding/hex"
+)
+
+func (bc *Blockchain) VerifyNextBlock(block *Block) bool {
+
+	prevBlock, err := bc.GetBlock(block.PrevBlockHash)
+	if err != nil || prevBlock.Height+1 != block.Height {
+		return false
+	}
+
+	// TODO remove this once proper sidechain checking is implemented
+	// validation of transactions uses UTXO and prevTX that are found starting from the current tip
+	lastBlock, err := bc.GetLastBlock()
+	if err != nil || bytes.Equal(lastBlock.Hash, prevBlock.Hash) == false {
+		return false
+	}
+
+	return bc.VerifyProofOfWork(block) && bc.VerifyTransactionsForBlock(block.Transactions)
+}
+
+func (bc *Blockchain) VerifyProofOfWork(block *Block) bool {
+	pow := NewProofOfWork(block, bc.options.POWDifficulty)
+	return pow.Validate()
+}
 
 // checks that
 //   - at max one cointbase tx exists with at max subsidy value
@@ -15,7 +40,7 @@ func (bc *Blockchain) VerifyTransactionsForBlock(transactions []*Transaction) bo
 		}
 	}
 
-	return verifyTransactionsDontDoubleCount(transactions) && verifyCoinbaseTransaction(transactions)
+	return verifyTransactionsDontDoubleCount(transactions) && bc.verifyCoinbaseTransaction(transactions)
 }
 
 func verifyTransactionsDontDoubleCount(transactions []*Transaction) bool {
@@ -41,7 +66,7 @@ func verifyTransactionsDontDoubleCount(transactions []*Transaction) bool {
 	return true
 }
 
-func verifyCoinbaseTransaction(transactions []*Transaction) bool {
+func (bc *Blockchain) verifyCoinbaseTransaction(transactions []*Transaction) bool {
 	foundCoinbase := false
 
 	for _, tx := range transactions {
@@ -50,7 +75,7 @@ func verifyCoinbaseTransaction(transactions []*Transaction) bool {
 				// only one coinbase tx per block
 				return false
 			}
-			if len(tx.Vout) != 1 || tx.Vout[0].Value > subsidy {
+			if len(tx.Vout) != 1 || tx.Vout[0].Value > bc.options.BlockSubsidy {
 				return false
 			}
 			foundCoinbase = true

@@ -1,7 +1,6 @@
 package blockchain_network
 
 import (
-	"bytes"
 	"encoding/hex"
 	"fmt"
 
@@ -47,7 +46,7 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 
 	fmt.Printf("Received new block %s\n", hex.EncodeToString(block.Hash))
 
-	if validateNextBlock(node.blockchain, block) {
+	if node.blockchain.VerifyNextBlock(block) {
 		node.blockchain.AddBlock(block)
 
 		utxo := blockchain.NewUTXOSet(node.blockchain)
@@ -57,30 +56,4 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 	}
 
 	return nil
-}
-
-func validateNextBlock(bc *blockchain.Blockchain, block *blockchain.Block) bool {
-
-	prevBlock, err := bc.GetBlock(block.PrevBlockHash)
-	if err != nil || prevBlock.Height+1 != block.Height {
-		return false
-	}
-
-	// TODO remove this once proper sidechain checking is implemented
-	// validation of transactions uses UTXO and prevTX that are found starting from the current tip
-	lastBlock, err := bc.GetLastBlock()
-	if err != nil || bytes.Equal(lastBlock.Hash, prevBlock.Hash) == false {
-		return false
-	}
-
-	pow := blockchain.NewProofOfWork(block)
-	if pow.Validate() == false {
-		return false
-	}
-
-	if bc.VerifyTransactionsForBlock(block.Transactions) == false {
-		return false
-	}
-
-	return true
 }

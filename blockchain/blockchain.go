@@ -18,29 +18,20 @@ type Blockchain struct {
 	tip       []byte
 	tipHeight int
 	db        *bolt.DB
+	options   Options
 }
 
 const GenesisDBFile = "genesis.db"
 const DBFile = "blockchain_%s.db"
 const blocksBucket = "blocks"
 
-// dataDir is the directory where blockchain and wallet files are stored.
-// Tests override it so they do not write into the package directory.
-var dataDir = "."
-
-// TODO replace this by blockchain options
-// SetDataDir changes the directory used for blockchain and wallet files.
-func SetDataDir(dir string) {
-	dataDir = dir
+func DBFilePath(dataDir string, nodeID string) string {
+	fileName := fmt.Sprintf(DBFile, nodeID)
+	return filepath.Join(dataDir, fileName)
 }
 
-// DataDir returns the directory used for blockchain and wallet files.
-func DataDir() string {
-	return dataDir
-}
-
-func dataFilePath(name string) string {
-	return filepath.Join(dataDir, name)
+func GenesisDBFilePath(dataDir string) string {
+	return filepath.Join(dataDir, GenesisDBFile)
 }
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
@@ -53,7 +44,7 @@ func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 		return nil, err
 	}
 
-	newBlock := newBlock(transactions, lastBlock.Hash, lastBlock.Height+1)
+	newBlock := newBlock(transactions, lastBlock.Hash, lastBlock.Height+1, bc.options.POWDifficulty)
 	return newBlock, nil
 }
 
@@ -83,25 +74,26 @@ func (bc *Blockchain) AddBlock(newBlock *Block) error {
 	return err
 }
 
-func CreateFromGenesis(nodeID string) (*Blockchain, error) {
-	if dbExists(GenesisDBFile) == false {
+func CreateFromGenesis(dataDir string, nodeID string) (*Blockchain, error) {
+	genesisDBFilePath := GenesisDBFilePath(dataDir)
+	if dbExists(genesisDBFilePath) == false {
 		return nil, fmt.Errorf("No genesis DB exists!")
 	}
 
-	dbFile := dataFilePath(fmt.Sprintf(DBFile, nodeID))
+	dbFile := DBFilePath(dataDir, nodeID)
 	if dbExists(dbFile) {
 		return nil, fmt.Errorf("Blockchain %s already exists!", dbFile)
 	}
 
-	_, err := util.CopyFile(GenesisDBFile, dbFile)
+	_, err := util.CopyFile(genesisDBFilePath, dbFile)
 	if err != nil {
 		return nil, err
 	}
-	return Open(nodeID)
+	return Open(dataDir, nodeID)
 }
 
-func Create(nodeID string, address string) (*Blockchain, error) {
-	dbFile := dataFilePath(fmt.Sprintf(DBFile, nodeID))
+func Create(dataDir string, nodeID string, options Options) (*Blockchain, error) {
+	dbFile := DBFilePath(dataDir, nodeID)
 	if dbExists(dbFile) {
 		return nil, fmt.Errorf("Blockchain %s already exists!", dbFile)
 	}
@@ -113,7 +105,8 @@ func Create(nodeID string, address string) (*Blockchain, error) {
 
 	var tip []byte
 
-	genesis := newGenesisBlock(address)
+	bc := Blockchain{db: db, options: options}
+	genesis := bc.newGenesisBlock(options.GenesisAddress)
 
 	err = db.Update(func(tx *bolt.Tx) error {
 		b, err := tx.CreateBucket([]byte(blocksBucket))
@@ -140,7 +133,10 @@ func Create(nodeID string, address string) (*Blockchain, error) {
 		log.Panic(err)
 	}
 
-	bc := Blockchain{tip: tip, tipHeight: genesis.Height, db: db}
+	options.Store(db)
+
+	bc.tip = tip
+	bc.tipHeight = genesis.Height
 
 	utxoSet := NewUTXOSet(&bc)
 	utxoSet.Reindex()
@@ -148,8 +144,8 @@ func Create(nodeID string, address string) (*Blockchain, error) {
 	return &bc, nil
 }
 
-func Open(nodeID string) (*Blockchain, error) {
-	dbFile := dataFilePath(fmt.Sprintf(DBFile, nodeID))
+func Open(dataDir string, nodeID string) (*Blockchain, error) {
+	dbFile := DBFilePath(dataDir, nodeID)
 	if dbExists(dbFile) == false {
 		return nil, fmt.Errorf("Blockchain %s does not exist, create one first!", dbFile)
 	}
@@ -193,7 +189,9 @@ func Open(nodeID string) (*Blockchain, error) {
 		log.Panic(err)
 	}
 
-	bc := Blockchain{tip: tip, tipHeight: tipHeight, db: db}
+	opt := LoadOptions(db)
+
+	bc := Blockchain{tip: tip, tipHeight: tipHeight, db: db, options: opt}
 
 	return &bc, nil
 }
@@ -202,8 +200,8 @@ func (bc *Blockchain) Close() {
 	bc.db.Close()
 }
 
-func Destroy(nodeID string) {
-	filename := dataFilePath(fmt.Sprintf(DBFile, nodeID))
+func Destroy(dataDir string, nodeID string) {
+	filename := DBFilePath(dataDir, nodeID)
 	os.Remove(filename)
 }
 

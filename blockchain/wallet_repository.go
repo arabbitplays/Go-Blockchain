@@ -6,28 +6,26 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"example.com/blockchainApp/util"
 )
 
 type WalletRepo struct {
+	dataDir string
 	nodeID  string
 	Wallets map[string]*Wallet
 }
 
 const walletFile = "wallet_%s.dat"
 
-func walletFilePath(nodeID string) string {
-	return dataFilePath(fmt.Sprintf(walletFile, nodeID))
+func walletFilePath(dataDir, nodeID string) string {
+	return filepath.Join(dataDir, fmt.Sprintf(walletFile, nodeID))
 }
 
-func NewWalletRepo(nodeID string) *WalletRepo {
-	var repo WalletRepo
-	repo.nodeID = nodeID
-	repo.Wallets = make(map[string]*Wallet)
-
+func NewWalletRepo(dataDir, nodeID string) *WalletRepo {
+	repo := WalletRepo{dataDir: dataDir, nodeID: nodeID, Wallets: make(map[string]*Wallet)}
 	repo.loadFromFile()
-
 	return &repo
 }
 
@@ -54,7 +52,7 @@ func (repo *WalletRepo) GetWallet(address string) Wallet {
 }
 
 func (repo *WalletRepo) loadFromFile() error {
-	walletFile := walletFilePath(repo.nodeID)
+	walletFile := walletFilePath(repo.dataDir, repo.nodeID)
 	if _, err := os.Stat(walletFile); os.IsNotExist(err) {
 		return err
 	}
@@ -82,13 +80,13 @@ func (repo WalletRepo) saveToFile() {
 		log.Panic(err)
 	}
 
-	walletFile := walletFilePath(repo.nodeID)
+	walletFile := walletFilePath(repo.dataDir, repo.nodeID)
 	if err := os.WriteFile(walletFile, content, 0644); err != nil {
 		log.Panic(err)
 	}
 }
 
 func (repo WalletRepo) Destroy() {
-	walletFile := walletFilePath(repo.nodeID)
+	walletFile := walletFilePath(repo.dataDir, repo.nodeID)
 	os.Remove(walletFile)
 }

@@ -9,14 +9,16 @@ import (
 )
 
 type CLI struct {
+	dataDir    string
 	nodeID     string
 	blockchain *blockchain.Blockchain
 	utxoSet    *blockchain.UTXOSet
 	node       *Node
 }
 
-func NewCLI(node *Node) *CLI {
+func NewCLI(dataDir string, node *Node) *CLI {
 	return &CLI{
+		dataDir:    dataDir,
 		nodeID:     node.nodeID,
 		blockchain: node.blockchain,
 		utxoSet:    blockchain.NewUTXOSet(node.blockchain),
@@ -177,7 +179,7 @@ func (cli *CLI) createWallet() {
 }
 
 func (cli *CLI) newWallet() string {
-	walletRepo := blockchain.NewWalletRepo(cli.nodeID)
+	walletRepo := blockchain.NewWalletRepo(cli.dataDir, cli.nodeID)
 	wallet := walletRepo.CreateNewWallet()
 
 	return string(wallet.GetAddress())
@@ -195,7 +197,7 @@ func (cli *CLI) listAddresses() {
 }
 
 func (cli *CLI) addresses() []string {
-	walletRepo := blockchain.NewWalletRepo(cli.nodeID)
+	walletRepo := blockchain.NewWalletRepo(cli.dataDir, cli.nodeID)
 	return walletRepo.GetAddresses()
 }
 
@@ -207,7 +209,7 @@ func (cli *CLI) printChain() {
 
 		fmt.Printf("Prev. hash: %x\n", block.PrevBlockHash)
 		fmt.Printf("Hash: %x\n", block.Hash)
-		fmt.Printf("PoW: %t\n", blockchain.NewProofOfWork(block).Validate())
+		fmt.Printf("PoW: %t\n", cli.blockchain.VerifyProofOfWork(block))
 
 		for txIdx, tx := range block.Transactions {
 			fmt.Printf("Transaction %d:\n", txIdx)
@@ -239,14 +241,16 @@ func (cli *CLI) send(from string, to string, amount int, mineInstantly bool) {
 		return
 	}
 
-	tx, err := blockchain.NewUTXOTransaction(cli.nodeID, from, to, amount, cli.blockchain)
+	walletRepo := blockchain.NewWalletRepo(cli.dataDir, cli.nodeID)
+	wallet := walletRepo.GetWallet(from)
+	tx, err := blockchain.NewUTXOTransaction(&wallet, to, amount, cli.blockchain)
 	if err != nil {
 		log.Printf("send: %v", err)
 		return
 	}
 
 	if mineInstantly {
-		cbtx := blockchain.NewCoinbaseTX(from, "")
+		cbtx := cli.blockchain.NewCoinbaseTX(from, "")
 		block, err := cli.blockchain.MineBlock([]*blockchain.Transaction{cbtx, tx})
 		if err != nil {
 			log.Printf("send: %v", err)
