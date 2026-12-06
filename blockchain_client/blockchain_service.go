@@ -16,9 +16,7 @@ type BlockchainService struct {
 	addressBook *AddressBook
 }
 
-func NewBlockchainService(dataDir, nodeID, miningAddress string) *BlockchainService {
-	node := blockchain_network.NewNode(dataDir, nodeID, miningAddress)
-
+func NewBlockchainService(dataDir string, nodeID string, node *blockchain_network.Node) *BlockchainService {
 	return &BlockchainService{
 		dataDir:     dataDir,
 		nodeID:      nodeID,
@@ -27,11 +25,6 @@ func NewBlockchainService(dataDir, nodeID, miningAddress string) *BlockchainServ
 		node:        node,
 		addressBook: NewAddressBook(dataDir, nodeID),
 	}
-}
-
-// Run starts the underlying network node.
-func (service *BlockchainService) Run() {
-	service.node.Run()
 }
 
 func (service *BlockchainService) Balance(address string) (int, error) {

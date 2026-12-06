@@ -1,9 +1,12 @@
 package blockchain_client
 
 import (
+	"bufio"
 	"flag"
 	"fmt"
 	"log"
+	"os"
+	"strings"
 )
 
 type CLI struct {
@@ -32,6 +35,22 @@ func (cli *CLI) validateArgs(args []string) bool {
 		return false
 	}
 	return true
+}
+
+func (cli *CLI) Run() {
+	scanner := bufio.NewScanner(os.Stdin)
+	for scanner.Scan() {
+		args := strings.Fields(scanner.Text())
+		if len(args) == 0 {
+			continue
+		}
+
+		cli.Dispatch(args)
+	}
+
+	if err := scanner.Err(); err != nil {
+		log.Printf("Reading console input failed: %v", err)
+	}
 }
 
 func (cli *CLI) Dispatch(args []string) {
