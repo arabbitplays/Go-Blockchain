@@ -38,7 +38,7 @@ func (node *Node) HandleVersionCommand(data []byte) error {
 	}
 
 	if !node.nodeIsKnown(payload.AddrFrom) {
-		node.knownNodes = append(node.knownNodes, payload.AddrFrom)
+		node.KnownNodes = append(node.KnownNodes, payload.AddrFrom)
 	}
 
 	return nil

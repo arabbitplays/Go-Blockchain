@@ -12,7 +12,7 @@ import (
 type Node struct {
 	nodeID        string
 	server        *network.Server
-	knownNodes    []string
+	KnownNodes    []string
 	miningAddress string
 
 	blockchain *blockchain.Blockchain
@@ -36,7 +36,7 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	node := Node{
 		nodeID:        nodeID,
 		server:        server,
-		knownNodes:    []string{"localhost:3000"},
+		KnownNodes:    []string{"localhost:3000"},
 		miningAddress: miningAddress,
 		blockchain:    bc,
 		utxoSet:       utxoSet,
@@ -89,8 +89,8 @@ func (node *Node) Run() {
 
 	go node.transitWorker.Run()
 
-	if node.server.Address != node.knownNodes[0] {
-		node.SendVersionCommand(node.knownNodes[0])
+	if node.server.Address != node.KnownNodes[0] {
+		node.SendVersionCommand(node.KnownNodes[0])
 	}
 
 	node.server.Listen()
@@ -101,8 +101,16 @@ func (node *Node) Close() {
 	node.blockchain.Close()
 }
 
+func (node *Node) Blockchain() *blockchain.Blockchain {
+	return node.blockchain
+}
+
+func (node *Node) UTXOSet() *blockchain.UTXOSet {
+	return node.utxoSet
+}
+
 func (node *Node) nodeIsKnown(address string) bool {
-	for _, knownNode := range node.knownNodes {
+	for _, knownNode := range node.KnownNodes {
 		if knownNode == address {
 			return true
 		}

@@ -1,4 +1,4 @@
-package blockchain_network
+package blockchain_client
 
 import (
 	"bufio"
@@ -8,20 +8,19 @@ import (
 )
 
 type CLINode struct {
-	node *Node
-	cli  *CLI
+	service *BlockchainService
+	cli     *CLI
 }
 
-func NewCLINode(dataDir string, nodeID string) *CLINode {
-	node := NewNode(dataDir, nodeID, "")
+func NewCLINode(service *BlockchainService) *CLINode {
 	return &CLINode{
-		node: node,
-		cli:  NewCLI(dataDir, node),
+		service: service,
+		cli:     NewCLI(service),
 	}
 }
 
 func (node *CLINode) Run() {
-	go node.node.Run()
+	go node.service.Run()
 
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {

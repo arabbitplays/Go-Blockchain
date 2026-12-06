@@ -4,7 +4,7 @@ import (
 	"flag"
 	"fmt"
 
-	"example.com/blockchainApp/blockchain_network"
+	"example.com/blockchainApp/blockchain_client"
 )
 
 const dataDir = "./data"
@@ -56,11 +56,13 @@ func (cli *CLI) Dispatch(args []string) {
 }
 
 func (cli *CLI) cliNode(nodeID string) {
-	node := blockchain_network.NewCLINode(dataDir, nodeID)
+	service := blockchain_client.NewBlockchainService(dataDir, nodeID, "")
+	node := blockchain_client.NewCLINode(service)
 	node.Run()
 }
 
 func (cli *CLI) miningNode(nodeID string, miningAddress string) {
-	node := blockchain_network.NewMinerNode(dataDir, nodeID, miningAddress)
+	service := blockchain_client.NewBlockchainService(dataDir, nodeID, miningAddress)
+	node := blockchain_client.NewMinerNode(service)
 	node.Run()
 }
