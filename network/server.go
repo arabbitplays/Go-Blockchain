@@ -2,11 +2,12 @@ package network
 
 import (
 	"bytes"
-	"encoding/gob"
 	"fmt"
 	"io"
 	"log"
 	"net"
+
+	"example.com/blockchainApp/util"
 )
 
 const protocol = "tcp"
@@ -59,22 +60,10 @@ func (server *Server) Stop() {
 
 func (server *Server) SendCommand(address string, request *Request) {
 	cmdBytes := commandToBytes(request.Command)
-	encodedData := gobEncode(request.Data)
+	encodedData, _ := util.GobEncode(request.Data)
 	requestBytes := append(cmdBytes[:], encodedData...)
 	log.Printf("Sending command %s to %s", request.Command, address)
 	sendData(address, requestBytes)
-}
-
-func gobEncode(data any) []byte {
-	var buffer bytes.Buffer
-
-	enc := gob.NewEncoder(&buffer)
-	err := enc.Encode(data)
-	if err != nil {
-		log.Panic(err)
-	}
-
-	return buffer.Bytes()
 }
 
 func sendData(address string, data []byte) error {

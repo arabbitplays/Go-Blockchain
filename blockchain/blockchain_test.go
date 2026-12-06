@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
 )
 
@@ -26,7 +27,7 @@ func newTestBlockchainAt(t *testing.T, dbPath string) (*Blockchain, *Block) {
 			return err
 		}
 
-		encoded, err := genesis.Serialize()
+		encoded, err := util.GobEncode(genesis)
 		if err != nil {
 			return err
 		}

@@ -1,11 +1,10 @@
 package blockchain_network
 
 import (
-	"bytes"
-	"encoding/gob"
 	"fmt"
 
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/util"
 )
 
 const getDataCmd = "getdata"
@@ -23,12 +22,7 @@ func (node *Node) SendGetDataCommand(receiver string, itemType int, itemID []byt
 }
 
 func (node *Node) HandleGetDataCommand(data []byte) error {
-	var buffer bytes.Buffer
-	var payload getDataPayload
-
-	buffer.Write(data)
-	dec := gob.NewDecoder(&buffer)
-	err := dec.Decode(&payload)
+	payload, err := util.GobDecode[getDataPayload](data)
 	if err != nil {
 		return err
 	}

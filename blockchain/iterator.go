@@ -3,6 +3,7 @@ package blockchain
 import (
 	"log"
 
+	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
 )
 
@@ -24,7 +25,7 @@ func (iter *Iterator) Next() *Block {
 		encodedBlock := b.Get(iter.currentHash)
 
 		var err error
-		block, err = DeserializeBlock(encodedBlock)
+		block, err = util.GobDecode[Block](encodedBlock)
 		if err != nil {
 			log.Panic(err)
 		}

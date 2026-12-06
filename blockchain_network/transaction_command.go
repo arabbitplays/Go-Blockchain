@@ -1,13 +1,12 @@
 package blockchain_network
 
 import (
-	"bytes"
-	"encoding/gob"
 	"encoding/hex"
 	"fmt"
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/util"
 )
 
 const transactionCmd = "tx"
@@ -18,7 +17,7 @@ type transactionPayload struct {
 }
 
 func (node *Node) SendTransactionCommand(receiver string, transaction *blockchain.Transaction) {
-	serializedTransaction, err := transaction.Serialize()
+	serializedTransaction, err := util.GobEncode(transaction)
 	if err != nil {
 		fmt.Printf("Failed to send transaction %s\n", hex.EncodeToString(transaction.ID))
 		return
@@ -30,17 +29,12 @@ func (node *Node) SendTransactionCommand(receiver string, transaction *blockchai
 }
 
 func (node *Node) HandleTransactionCommand(data []byte) error {
-	var buffer bytes.Buffer
-	var payload transactionPayload
-
-	buffer.Write(data)
-	dec := gob.NewDecoder(&buffer)
-	err := dec.Decode(&payload)
+	payload, err := util.GobDecode[transactionPayload](data)
 	if err != nil {
 		return err
 	}
 
-	transaction, err := blockchain.DeserializeTransaction(payload.Transaction)
+	transaction, err := util.GobDecode[blockchain.Transaction](payload.Transaction)
 	if err != nil {
 		return err
 	}

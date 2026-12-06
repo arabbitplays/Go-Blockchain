@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
-	"encoding/gob"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -19,30 +18,6 @@ type Transaction struct {
 	ID   []byte
 	Vin  []TXInput
 	Vout []TXOutput
-}
-
-func (tx *Transaction) Serialize() ([]byte, error) {
-	var result bytes.Buffer
-	encoder := gob.NewEncoder(&result)
-
-	err := encoder.Encode(tx)
-	if err != nil {
-		return nil, fmt.Errorf("encoding transaction failed: %v", err)
-	}
-
-	return result.Bytes(), nil
-}
-
-func DeserializeTransaction(d []byte) (*Transaction, error) {
-	var transaction Transaction
-
-	decoder := gob.NewDecoder(bytes.NewReader(d))
-	err := decoder.Decode(&transaction)
-	if err != nil {
-		return nil, fmt.Errorf("decoding transaction failed: %v", err)
-	}
-
-	return &transaction, err
 }
 
 // hashableData returns a canonical, deterministic encoding of the transaction

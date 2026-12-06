@@ -6,6 +6,7 @@ import (
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/util"
 )
 
 const genesisAddress = "154DM8ef4YhkRndvSkZkhQP3MuWTodpv95"
@@ -69,7 +70,7 @@ func OpenOrCreateBlockchain(nodeID string) *blockchain.Blockchain {
 	}
 	bc, err = blockchain.Create(nodeID, genesisAddress)
 	if err == nil {
-		blockchain.CopyFile(fmt.Sprintf(blockchain.DBFile, nodeID), blockchain.GenesisDBFile)
+		util.CopyFile(fmt.Sprintf(blockchain.DBFile, nodeID), blockchain.GenesisDBFile)
 		log.Println("Created a genesis DB")
 		log.Printf("Created a new blockchain for node ID %s\n", nodeID)
 		return bc

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
 )
 
@@ -23,7 +24,7 @@ func (bc *Blockchain) GetBlock(hash []byte) (*Block, error) {
 		}
 
 		var err error
-		block, err = DeserializeBlock(blockData)
+		block, err = util.GobDecode[Block](blockData)
 		return err
 	})
 	if err != nil {
@@ -53,7 +54,7 @@ func (bc *Blockchain) GetLastBlock() (*Block, error) {
 		}
 
 		var err error
-		lastBlock, err = DeserializeBlock(blockData)
+		lastBlock, err = util.GobDecode[Block](blockData)
 		return err
 	})
 	if err != nil {

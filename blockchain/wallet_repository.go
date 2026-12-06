@@ -1,12 +1,13 @@
 package blockchain
 
 import (
-	"bytes"
 	"crypto/elliptic"
 	"encoding/gob"
 	"fmt"
 	"log"
 	"os"
+
+	"example.com/blockchainApp/util"
 )
 
 type WalletRepo struct {
@@ -63,10 +64,8 @@ func (repo *WalletRepo) loadFromFile() error {
 		log.Panic(err)
 	}
 
-	var loadedRepo WalletRepo
 	gob.Register(elliptic.P256())
-	decoder := gob.NewDecoder(bytes.NewReader(fileContent))
-	err = decoder.Decode(&loadedRepo)
+	loadedRepo, err := util.GobDecode[WalletRepo](fileContent)
 	if err != nil {
 		log.Panic(err)
 	}
@@ -77,18 +76,14 @@ func (repo *WalletRepo) loadFromFile() error {
 }
 
 func (repo WalletRepo) saveToFile() {
-	var content bytes.Buffer
-
 	gob.Register(elliptic.P256())
-	encoder := gob.NewEncoder(&content)
-	err := encoder.Encode(repo)
+	content, err := util.GobEncode(repo)
 	if err != nil {
 		log.Panic(err)
 	}
 
 	walletFile := walletFilePath(repo.nodeID)
-	os.WriteFile(walletFile, content.Bytes(), 0644)
-	if err != nil {
+	if err := os.WriteFile(walletFile, content, 0644); err != nil {
 		log.Panic(err)
 	}
 }

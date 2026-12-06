@@ -1,9 +1,6 @@
 package blockchain
 
 import (
-	"bytes"
-	"encoding/gob"
-	"fmt"
 	"time"
 )
 
@@ -43,28 +40,4 @@ func (block *Block) hashTransactions() []byte {
 	merkleTree := newMerkleTree(transactions)
 
 	return merkleTree.root.data
-}
-
-func (block *Block) Serialize() ([]byte, error) {
-	var result bytes.Buffer
-	encoder := gob.NewEncoder(&result)
-
-	err := encoder.Encode(block)
-	if err != nil {
-		return nil, fmt.Errorf("encoding block failed: %v", err)
-	}
-
-	return result.Bytes(), err
-}
-
-func DeserializeBlock(d []byte) (*Block, error) {
-	var block Block
-
-	decoder := gob.NewDecoder(bytes.NewReader(d))
-	err := decoder.Decode(&block)
-	if err != nil {
-		return nil, fmt.Errorf("decoding block failed: %v", err)
-	}
-
-	return &block, err
 }

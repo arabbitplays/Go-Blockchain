@@ -11,7 +11,8 @@ import (
 
 	"bytes"
 	"crypto/x509"
-	"encoding/gob"
+
+	"example.com/blockchainApp/util"
 )
 
 // coordinateSize is the fixed byte length of a P-256 coordinate (and of an
@@ -67,7 +68,7 @@ func newKeyPair() (ecdsa.PrivateKey, []byte) {
 }
 
 func GetPubKeyHashFromAddress(address []byte) []byte {
-	decoded := Base58Decode(address)
+	decoded := util.Base58Decode(address)
 	if len(decoded) < 1+addressChecksumLen {
 		return nil
 	}
@@ -81,13 +82,13 @@ func (w Wallet) GetAddress() []byte {
 	checksum := checksum(versionedPayload)
 
 	fullPayload := append(versionedPayload, checksum...)
-	address := Base58Encode(fullPayload)
+	address := util.Base58Encode(fullPayload)
 
 	return address
 }
 
 func ValidateAddress(address string) bool {
-	decoded := Base58Decode([]byte(address))
+	decoded := util.Base58Decode([]byte(address))
 	if len(decoded) < 1+addressChecksumLen {
 		return false
 	}
@@ -117,25 +118,19 @@ func checksum(payload []byte) []byte {
 }
 
 func (w Wallet) GobEncode() ([]byte, error) {
-	keyBytes, err := x509.MarshalECPrivateKey(&w.PrivateKey) // or w.PrivateKey if pointer
+	keyBytes, err := x509.MarshalECPrivateKey(&w.PrivateKey)
 	if err != nil {
 		return nil, err
 	}
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	if err := enc.Encode(keyBytes); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return util.GobEncode(keyBytes)
 }
 
 func (w *Wallet) GobDecode(data []byte) error {
-	var keyBytes []byte
-	dec := gob.NewDecoder(bytes.NewReader(data))
-	if err := dec.Decode(&keyBytes); err != nil {
+	keyBytes, err := util.GobDecode[[]byte](data)
+	if err != nil {
 		return err
 	}
-	priv, err := x509.ParseECPrivateKey(keyBytes)
+	priv, err := x509.ParseECPrivateKey(*keyBytes)
 	if err != nil {
 		return err
 	}

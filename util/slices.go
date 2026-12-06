@@ -1,6 +1,6 @@
-package blockchain_network
+package util
 
-func reverseArray[T any](arr []T) []T {
+func ReverseSlice[T any](arr []T) []T {
 	reversed := make([]T, len(arr))
 	for i, v := range arr {
 		reversed[len(arr)-1-i] = v

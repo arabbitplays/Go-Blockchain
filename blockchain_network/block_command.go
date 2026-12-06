@@ -2,12 +2,12 @@ package blockchain_network
 
 import (
 	"bytes"
-	"encoding/gob"
 	"encoding/hex"
 	"fmt"
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/util"
 )
 
 const blockCmd = "block"
@@ -18,7 +18,7 @@ type blockPayload struct {
 }
 
 func (node *Node) SendBlockCommand(receiver string, block *blockchain.Block) {
-	serializedBlock, err := block.Serialize()
+	serializedBlock, err := util.GobEncode(block)
 	if err != nil {
 		fmt.Printf("Failed to send block %s\n", hex.EncodeToString(block.Hash))
 		return
@@ -30,17 +30,12 @@ func (node *Node) SendBlockCommand(receiver string, block *blockchain.Block) {
 }
 
 func (node *Node) HandleBlockCommand(data []byte) error {
-	var buffer bytes.Buffer
-	var payload blockPayload
-
-	buffer.Write(data)
-	dec := gob.NewDecoder(&buffer)
-	err := dec.Decode(&payload)
+	payload, err := util.GobDecode[blockPayload](data)
 	if err != nil {
 		return err
 	}
 
-	block, err := blockchain.DeserializeBlock(payload.Block)
+	block, err := util.GobDecode[blockchain.Block](payload.Block)
 	if err != nil {
 		return err
 	}

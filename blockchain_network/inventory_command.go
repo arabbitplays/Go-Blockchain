@@ -1,12 +1,11 @@
 package blockchain_network
 
 import (
-	"bytes"
-	"encoding/gob"
 	"fmt"
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/util"
 )
 
 const inventoryCmd = "inv"
@@ -29,12 +28,7 @@ func (node *Node) SendInventoryCommand(receiver string, itemType int, items [][]
 }
 
 func (node *Node) HandleInventoryCommand(data []byte) error {
-	var buffer bytes.Buffer
-	var payload inventoryPayload
-
-	buffer.Write(data)
-	dec := gob.NewDecoder(&buffer)
-	err := dec.Decode(&payload)
+	payload, err := util.GobDecode[inventoryPayload](data)
 	if err != nil {
 		return err
 	}

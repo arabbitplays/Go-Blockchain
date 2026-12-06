@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+
+	"example.com/blockchainApp/util"
 )
 
 const targetBits = 20
@@ -29,9 +31,9 @@ func (pow *ProofOfWork) prepareData(nonce int) []byte {
 	data := bytes.Join([][]byte{
 		pow.block.PrevBlockHash,
 		pow.block.hashTransactions(),
-		IntToHex(pow.block.Timestamp),
-		IntToHex(int64(targetBits)),
-		IntToHex(int64(nonce))},
+		util.IntToHex(pow.block.Timestamp),
+		util.IntToHex(int64(targetBits)),
+		util.IntToHex(int64(nonce))},
 		[]byte{})
 
 	return data

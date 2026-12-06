@@ -1,10 +1,8 @@
 package blockchain_network
 
 import (
-	"bytes"
-	"encoding/gob"
-
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/util"
 )
 
 const getBlocksCmd = "getblocks"
@@ -20,18 +18,13 @@ func (node *Node) SendGetBlocksCommand(receiver string) {
 }
 
 func (node *Node) HandleGetBlocksCommand(data []byte) error {
-	var buffer bytes.Buffer
-	var payload getBlocksPayload
-
-	buffer.Write(data)
-	dec := gob.NewDecoder(&buffer)
-	err := dec.Decode(&payload)
+	payload, err := util.GobDecode[getBlocksPayload](data)
 	if err != nil {
 		return err
 	}
 
 	blockHashes := node.blockchain.GetBlockHashes()
-	blockHashes = reverseArray(blockHashes)
+	blockHashes = util.ReverseSlice(blockHashes)
 	node.SendInventoryCommand(payload.AddrFrom, itemTypeBlock, blockHashes)
 
 	return nil

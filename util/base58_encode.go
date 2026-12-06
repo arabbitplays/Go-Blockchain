@@ -1,4 +1,4 @@
-package blockchain
+package util
 
 import (
 	"bytes"
@@ -9,6 +9,10 @@ var b58Alphabet = []byte("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuv
 
 // Base58Encode encodes a byte array to Base58
 func Base58Encode(input []byte) []byte {
+	if len(input) == 0 {
+		return nil
+	}
+
 	var result []byte
 
 	x := big.NewInt(0).SetBytes(input)
@@ -27,7 +31,7 @@ func Base58Encode(input []byte) []byte {
 		result = append(result, b58Alphabet[0])
 	}
 
-	ReverseBytes(result)
+	result = ReverseSlice(result)
 
 	return result
 }

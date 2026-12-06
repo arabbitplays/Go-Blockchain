@@ -1,6 +1,10 @@
 package blockchain
 
-import "testing"
+import (
+	"testing"
+
+	"example.com/blockchainApp/util"
+)
 
 func TestValidateAddressRejectsInvalidCharacters(t *testing.T) {
 	wallet := NewWallet()
@@ -17,17 +21,7 @@ func TestValidateAddressRejectsInvalidCharacters(t *testing.T) {
 	if pkh := GetPubKeyHashFromAddress([]byte(invalid)); pkh != nil {
 		t.Fatalf("invalid address produced a pubkey hash: %x", pkh)
 	}
-	if decoded := Base58Decode([]byte(invalid)); decoded != nil {
+	if decoded := util.Base58Decode([]byte(invalid)); decoded != nil {
 		t.Fatalf("invalid base58 input decoded to %x", decoded)
 	}
-}
-
-func TestNewCoinbaseTXRejectsInvalidAddress(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Fatal("NewCoinbaseTX accepted an invalid address")
-		}
-	}()
-
-	NewCoinbaseTX("not a valid address", "")
 }

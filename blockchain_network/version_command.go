@@ -1,11 +1,10 @@
 package blockchain_network
 
 import (
-	"bytes"
-	"encoding/gob"
 	"fmt"
 
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/util"
 )
 
 const versionCmd = "version"
@@ -26,12 +25,7 @@ func (node *Node) SendVersionCommand(receiver string) {
 }
 
 func (node *Node) HandleVersionCommand(data []byte) error {
-	var buffer bytes.Buffer
-	var payload versionPayload
-
-	buffer.Write(data)
-	dec := gob.NewDecoder(&buffer)
-	err := dec.Decode(&payload)
+	payload, err := util.GobDecode[versionPayload](data)
 	if err != nil {
 		return err
 	}

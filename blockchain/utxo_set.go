@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
 )
 
@@ -40,7 +41,10 @@ func (u UTXOSet) Reindex() error {
 
 		for _, utxo := range utxos {
 			key := utxo.getKey()
-			serializedOut, _ := utxo.output.Serialize()
+			serializedOut, err := util.GobEncode(utxo.output)
+			if err != nil {
+				return err
+			}
 			if err = b.Put(key, serializedOut); err != nil {
 				return err
 			}
@@ -72,7 +76,10 @@ func (u UTXOSet) Update(block *Block) error {
 
 			for outIdx, out := range tx.Vout {
 				key := encodeUTXOKey(tx.ID, outIdx)
-				outBytes, err := out.Serialize()
+				outBytes, err := util.GobEncode(out)
+				if err != nil {
+					return err
+				}
 
 				if err = b.Put(key, outBytes); err != nil {
 					return err
@@ -101,7 +108,7 @@ func (u UTXOSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, ma
 		for k, v := c.First(); k != nil; k, v = c.Next() {
 			txID, outIdx := decodeUTXOKey(k)
 			encodedTXID := hex.EncodeToString(txID)
-			out, err := DeserializeTXOutput(v)
+			out, err := util.GobDecode[TXOutput](v)
 			if err != nil {
 				return fmt.Errorf("Corrupted data in utxo: %v", err)
 			}
@@ -131,13 +138,13 @@ func (u UTXOSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
 		c := b.Cursor()
 
 		for k, v := c.First(); k != nil; k, v = c.Next() {
-			out, err := DeserializeTXOutput(v)
+			out, err := util.GobDecode[TXOutput](v)
 			if err != nil {
 				return fmt.Errorf("Corrupted data in utxo: %v", err)
 			}
 
 			if out.IsLockedWithKey(publicKeyHash) {
-				unspentOutputs = append(unspentOutputs, out)
+				unspentOutputs = append(unspentOutputs, *out)
 			}
 		}
 

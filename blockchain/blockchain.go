@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
 )
 
@@ -61,7 +62,7 @@ func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 func (bc *Blockchain) AddBlock(newBlock *Block) error {
 	err := bc.db.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(blocksBucket))
-		encodedBlock, _ := newBlock.Serialize()
+		encodedBlock, _ := util.GobEncode(newBlock)
 		err := b.Put(newBlock.Hash, encodedBlock)
 		if err != nil {
 			return err
@@ -92,7 +93,7 @@ func CreateFromGenesis(nodeID string) (*Blockchain, error) {
 		return nil, fmt.Errorf("Blockchain %s already exists!", dbFile)
 	}
 
-	_, err := CopyFile(GenesisDBFile, dbFile)
+	_, err := util.CopyFile(GenesisDBFile, dbFile)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +121,7 @@ func Create(nodeID string, address string) (*Blockchain, error) {
 			log.Panic(err)
 		}
 
-		encodedBlock, _ := genesis.Serialize()
+		encodedBlock, _ := util.GobEncode(genesis)
 		err = b.Put(genesis.Hash, encodedBlock)
 		if err != nil {
 			log.Panic(err)
@@ -180,7 +181,7 @@ func Open(nodeID string) (*Blockchain, error) {
 			return fmt.Errorf("block %x not found", tip)
 		}
 
-		lastBlock, err := DeserializeBlock(blockData)
+		lastBlock, err := util.GobDecode[Block](blockData)
 		if err != nil {
 			return err
 		}
