@@ -6,13 +6,14 @@ import (
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
+	"example.com/blockchainApp/sync"
 	"example.com/blockchainApp/util"
 )
 
 type Node struct {
 	nodeID        string
 	server        *network.Server
-	KnownNodes    []string
+	KnownNodes    sync.ConcurrentSlice[string]
 	miningAddress string
 
 	blockchain *blockchain.Blockchain
@@ -36,17 +37,19 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	node := Node{
 		nodeID:        nodeID,
 		server:        server,
-		KnownNodes:    []string{"localhost:3000"},
 		miningAddress: miningAddress,
 		blockchain:    bc,
 		utxoSet:       utxoSet,
 		memPool:       blockchain.NewMemoryPool(bc, utxoSet),
 	}
+	node.KnownNodes.Append("localhost:3000")
 
 	transitWorker := NewTransitWorker(3, node.SendGetDataCommand)
 	node.transitWorker = transitWorker
 
 	server.RegisterHandler(versionCmd, node.HandleVersionCommand)
+	server.RegisterHandler(versionAckCmd, node.HandleVersionAckCommand)
+	server.RegisterHandler(addressCmd, node.HandleAddressCommand)
 	server.RegisterHandler(getBlocksCmd, node.HandleGetBlocksCommand)
 	server.RegisterHandler(inventoryCmd, node.HandleInventoryCommand)
 	server.RegisterHandler(getDataCmd, node.HandleGetDataCommand)
@@ -89,8 +92,8 @@ func (node *Node) Run() {
 
 	go node.transitWorker.Run()
 
-	if node.server.Address != node.KnownNodes[0] {
-		node.SendVersionCommand(node.KnownNodes[0])
+	if primary := node.PrimaryNode(); primary != "" && node.server.Address != primary {
+		node.SendVersionCommand(primary)
 	}
 
 	node.server.Listen()
@@ -109,11 +112,15 @@ func (node *Node) UTXOSet() *blockchain.UTXOSet {
 	return node.utxoSet
 }
 
-func (node *Node) nodeIsKnown(address string) bool {
-	for _, knownNode := range node.KnownNodes {
-		if knownNode == address {
-			return true
-		}
+func (node *Node) NodeAddresses() []string {
+	return node.KnownNodes.Snapshot()
+}
+
+// PrimaryNode returns the hard coded main node
+func (node *Node) PrimaryNode() string {
+	primary, ok := node.KnownNodes.Get(0)
+	if !ok {
+		log.Panic("No main node is set")
 	}
-	return false
+	return primary
 }

@@ -30,6 +30,9 @@ func (node *Node) HandleVersionCommand(data []byte) error {
 		return err
 	}
 
+	node.SendVersionAckCommand(payload.AddrFrom)
+	node.SendAddressCommand(payload.AddrFrom, node.KnownNodes.Snapshot())
+
 	myBestHeight := node.blockchain.GetHeight()
 	if myBestHeight < payload.BestHeight {
 		node.SendGetBlocksCommand(payload.AddrFrom)
@@ -37,9 +40,7 @@ func (node *Node) HandleVersionCommand(data []byte) error {
 		node.SendVersionCommand(payload.AddrFrom)
 	}
 
-	if !node.nodeIsKnown(payload.AddrFrom) {
-		node.KnownNodes = append(node.KnownNodes, payload.AddrFrom)
-	}
+	node.KnownNodes.AppendUnique(payload.AddrFrom)
 
 	return nil
 }

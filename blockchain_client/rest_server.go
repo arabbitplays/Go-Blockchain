@@ -17,12 +17,13 @@ const restMaxBodyBytes = 1 << 20
 //
 //	POST /wallet        createwallet
 //	GET  /addresses     listaddresses
+//	GET  /nodes         listnodes
 //	GET  /balance       getbalance -address ADDRESS     (ADDRESS may be an alias)
 //	GET  /balances      getallbalances
 //	GET  /chain         printchain
 //	POST /reindex       reindexutxo
 //	POST /transactions  send -from FROM -to TO -amount AMOUNT -mine
-//	POST /aliases       alias -name NAME -to ADDRESS
+//	POST /aliases       alias -name NAME -address ADDRESS
 type RESTServer struct {
 	service *BlockchainService
 	address string
@@ -54,6 +55,7 @@ func (server *RESTServer) Run() error {
 func (server *RESTServer) registerRoutes() {
 	server.mux.HandleFunc("POST /wallet", server.handleCreateWallet)
 	server.mux.HandleFunc("GET /addresses", server.handleListAddresses)
+	server.mux.HandleFunc("GET /nodes", server.handleListNodes)
 	server.mux.HandleFunc("GET /balance", server.handleGetBalance)
 	server.mux.HandleFunc("GET /balances", server.handleGetAllBalances)
 	server.mux.HandleFunc("GET /chain", server.handlePrintChain)
@@ -74,6 +76,15 @@ func (server *RESTServer) handleListAddresses(w http.ResponseWriter, r *http.Req
 	}
 
 	writeJSON(w, http.StatusOK, addressesResponse{Addresses: addresses})
+}
+
+func (server *RESTServer) handleListNodes(w http.ResponseWriter, r *http.Request) {
+	nodes := server.service.ListNodes()
+	if nodes == nil {
+		nodes = []string{}
+	}
+
+	writeJSON(w, http.StatusOK, nodesResponse{Nodes: nodes})
 }
 
 func (server *RESTServer) handleGetBalance(w http.ResponseWriter, r *http.Request) {
@@ -204,6 +215,10 @@ type addressResponse struct {
 
 type addressesResponse struct {
 	Addresses []string `json:"addresses"`
+}
+
+type nodesResponse struct {
+	Nodes []string `json:"nodes"`
 }
 
 type balanceResponse struct {

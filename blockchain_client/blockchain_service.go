@@ -53,6 +53,14 @@ func (service *BlockchainService) Addresses() []string {
 	return walletRepo.GetAddresses()
 }
 
+// ListNodes returns the addresses of all nodes this node knows about.
+func (service *BlockchainService) ListNodes() []string {
+	if service.node == nil {
+		return []string{}
+	}
+	return service.node.NodeAddresses()
+}
+
 func (service *BlockchainService) CreateWallet() string {
 	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
 	wallet := walletRepo.CreateNewWallet()
@@ -130,7 +138,7 @@ func (service *BlockchainService) Send(from string, to string, amount int, mineI
 		return service.utxoSet.Update(block)
 	}
 
-	service.node.SendTransactionCommand(service.node.KnownNodes[0], tx)
+	service.node.SendTransactionCommand(service.node.PrimaryNode(), tx)
 	return nil
 }
 

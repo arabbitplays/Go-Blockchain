@@ -73,6 +73,17 @@ func TestRESTServerCommands(t *testing.T) {
 		t.Fatalf("listaddresses missing %s: %v", created.Address, addresses.Addresses)
 	}
 
+	// listnodes
+	recorder = performRequest(t, server, http.MethodGet, "/nodes", "")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("listnodes status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	var nodes nodesResponse
+	decodeResponse(t, recorder, &nodes)
+	if nodes.Nodes == nil {
+		t.Fatal("listnodes returned a nil nodes list, want an empty list")
+	}
+
 	// printchain
 	recorder = performRequest(t, server, http.MethodGet, "/chain", "")
 	if recorder.Code != http.StatusOK {

@@ -42,8 +42,8 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 	fmt.Printf("Received transaction %s\n", hex.EncodeToString(transaction.ID))
 	node.memPool.Add(transaction)
 
-	if node.server.Address == node.KnownNodes[0] {
-		for _, address := range node.KnownNodes {
+	if node.server.Address == node.PrimaryNode() {
+		for _, address := range node.NodeAddresses() {
 			if address != node.server.Address && address != payload.AddrFrom {
 				node.SendInventoryCommand(address, itemTypeTransaction, [][]byte{transaction.ID})
 			}
@@ -94,7 +94,7 @@ func (node *Node) mineTransactionsInMemPool() (*blockchain.Block, error) {
 }
 
 func (node *Node) broadcastBlock(block *blockchain.Block) {
-	for _, address := range node.KnownNodes {
+	for _, address := range node.NodeAddresses() {
 		if address != node.server.Address {
 			node.SendInventoryCommand(address, itemTypeBlock, [][]byte{block.Hash})
 		}

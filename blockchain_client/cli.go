@@ -23,6 +23,7 @@ func (cli *CLI) printUsage() {
 	fmt.Println("  getbalance -address ADDRESS - Get balance of ADDRESS")
 	fmt.Println("  getallbalances - Get balances of all addresses")
 	fmt.Println("  listaddresses - Lists all addresses from the wallet file")
+	fmt.Println("  listnodes - Lists all known nodes")
 	fmt.Println("  printchain - Print all the blocks of the blockchain")
 	fmt.Println("  reindexutxo - Rebuild the UTXO set")
 	fmt.Println("  send -from FROM -to TO -amount AMOUNT -mine - Send AMOUNT of coins from FROM address to TO. Mine on the same node, when -mine is set.")
@@ -62,6 +63,7 @@ func (cli *CLI) Dispatch(args []string) {
 	getAllBalancesCmd := flag.NewFlagSet("getallbalances", flag.ContinueOnError)
 	createWalletCmd := flag.NewFlagSet("createwallet", flag.ContinueOnError)
 	listAddressesCmd := flag.NewFlagSet("listaddresses", flag.ContinueOnError)
+	listNodesCmd := flag.NewFlagSet("listnodes", flag.ContinueOnError)
 	printChainCmd := flag.NewFlagSet("printchain", flag.ContinueOnError)
 	reindexUTXOCmd := flag.NewFlagSet("reindexutxo", flag.ContinueOnError)
 	sendCmd := flag.NewFlagSet("send", flag.ContinueOnError)
@@ -94,6 +96,11 @@ func (cli *CLI) Dispatch(args []string) {
 	case "listaddresses":
 		if err := listAddressesCmd.Parse(args[1:]); err != nil {
 			log.Printf("listaddresses: %v", err)
+			return
+		}
+	case "listnodes":
+		if err := listNodesCmd.Parse(args[1:]); err != nil {
+			log.Printf("listnodes: %v", err)
 			return
 		}
 	case "printchain":
@@ -134,6 +141,10 @@ func (cli *CLI) Dispatch(args []string) {
 
 	if listAddressesCmd.Parsed() {
 		cli.listAddresses()
+	}
+
+	if listNodesCmd.Parsed() {
+		cli.listNodes()
 	}
 
 	if printChainCmd.Parsed() {
@@ -196,6 +207,17 @@ func (cli *CLI) listAddresses() {
 
 	for _, address := range addresses {
 		fmt.Printf("%s\n", address)
+	}
+}
+
+func (cli *CLI) listNodes() {
+	nodes := cli.service.ListNodes()
+	if len(nodes) == 0 {
+		fmt.Println("No nodes found")
+	}
+
+	for _, node := range nodes {
+		fmt.Printf("%s\n", node)
 	}
 }
 
