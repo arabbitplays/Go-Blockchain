@@ -8,29 +8,33 @@ import (
 )
 
 type BlockchainService struct {
-	dataDir     string
-	nodeID      string
-	blockchain  *blockchain.Blockchain
-	utxoSet     *blockchain.UTXOSet
-	memPool     *blockchain.MemoryPool
-	node        *blockchain_network.Node
-	addressBook *AddressBook
+	dataDir    string
+	nodeID     string
+	blockchain *blockchain.Blockchain
+	utxoSet    *blockchain.UTXOSet
+	memPool    *blockchain.MemoryPool
+	node       *blockchain_network.Node
+	addresses  *AddressService
 }
 
 func NewBlockchainService(dataDir string, nodeID string, node *blockchain_network.Node) *BlockchainService {
+	return newBlockchainService(dataDir, nodeID, node, NewAddressService(dataDir, nodeID))
+}
+
+func newBlockchainService(dataDir string, nodeID string, node *blockchain_network.Node, addresses *AddressService) *BlockchainService {
 	return &BlockchainService{
-		dataDir:     dataDir,
-		nodeID:      nodeID,
-		blockchain:  node.Blockchain(),
-		utxoSet:     node.UTXOSet(),
-		memPool:     node.MemPool(),
-		node:        node,
-		addressBook: NewAddressBook(dataDir, nodeID),
+		dataDir:    dataDir,
+		nodeID:     nodeID,
+		blockchain: node.Blockchain(),
+		utxoSet:    node.UTXOSet(),
+		memPool:    node.MemPool(),
+		node:       node,
+		addresses:  addresses,
 	}
 }
 
 func (service *BlockchainService) Balance(address string) (int, error) {
-	address = service.resolveAddress(address)
+	address = service.addresses.Resolve(address)
 
 	if !blockchain.ValidateAddress(address) {
 		return 0, fmt.Errorf("address %q is not valid", address)
@@ -55,14 +59,6 @@ func (service *BlockchainService) Addresses() []string {
 	return walletRepo.GetAddresses()
 }
 
-// ListNodes returns the addresses of all nodes this node knows about.
-func (service *BlockchainService) ListNodes() []string {
-	if service.node == nil {
-		return []string{}
-	}
-	return service.node.NodeAddresses()
-}
-
 func (service *BlockchainService) CreateWallet() string {
 	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
 	wallet := walletRepo.CreateNewWallet()
@@ -70,16 +66,16 @@ func (service *BlockchainService) CreateWallet() string {
 	return string(wallet.GetAddress())
 }
 
-func (service *BlockchainService) AddAlias(name, address string) error {
-	if name == "" {
-		return fmt.Errorf("-name is required")
-	}
-	if !blockchain.ValidateAddress(address) {
-		return fmt.Errorf("invalid address %q", address)
+// HasWallet reports whether address or its alias belongs to this node's wallet.
+func (service *BlockchainService) HasWallet(address string) bool {
+	resolved := service.addresses.Resolve(address)
+	for _, walletAddress := range service.Addresses() {
+		if walletAddress == resolved {
+			return true
+		}
 	}
 
-	service.addressBook.AddNewAddress(name, address)
-	return nil
+	return false
 }
 
 // ChainBlock pairs a block with its proof-of-work result for display.
@@ -116,8 +112,8 @@ func (service *BlockchainService) Send(from string, to string, amount int) error
 		return fmt.Errorf("send requires a running node")
 	}
 
-	from = service.resolveAddress(from)
-	to = service.resolveAddress(to)
+	from = service.addresses.Resolve(from)
+	to = service.addresses.Resolve(to)
 
 	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
 	wallet := walletRepo.GetWallet(from)
@@ -129,13 +125,4 @@ func (service *BlockchainService) Send(from string, to string, amount int) error
 	service.memPool.Add(tx)
 	service.node.BroadcastTransaction(tx, []string{})
 	return nil
-}
-
-// if in is found in the address book, it is treated as an alias and resolved, if not it is treated as a pure address
-func (service *BlockchainService) resolveAddress(in string) string {
-	addr := service.addressBook.GetAddress(in)
-	if addr == nil {
-		return in
-	}
-	return addr.Address
 }

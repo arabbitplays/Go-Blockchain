@@ -45,6 +45,27 @@ func (book *AddressBook) GetAddress(name string) *Address {
 	return book.Addresses[name]
 }
 
+func (book *AddressBook) UpdateAddress(name string, bcAddress string) bool {
+	if _, ok := book.Addresses[name]; !ok {
+		return false
+	}
+
+	address := Address{Name: name, Address: bcAddress}
+	book.Addresses[name] = &address
+	book.saveToFile()
+	return true
+}
+
+func (book *AddressBook) DeleteAddress(name string) bool {
+	if _, ok := book.Addresses[name]; !ok {
+		return false
+	}
+
+	delete(book.Addresses, name)
+	book.saveToFile()
+	return true
+}
+
 func (book *AddressBook) loadFromFile() error {
 	bookPath := filepath.Join(book.dataDir, bookFile)
 	if _, err := os.Stat(bookPath); os.IsNotExist(err) {

@@ -12,8 +12,8 @@ import (
 const dataDir = "./data"
 
 const (
-	nodeFull  = "full"
-	nodeMiner = "miner"
+	nodeFull  = blockchain_network.NodeTypeFull
+	nodeMiner = blockchain_network.NodeTypeMiner
 
 	apiCLI  = "cli"
 	apiREST = "rest"
@@ -90,12 +90,12 @@ func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int) {
 
 	go node.Run()
 
-	service := blockchain_client.NewBlockchainService(dataDir, nodeID, node)
+	services := blockchain_client.NewServices(dataDir, nodeID, node)
 	if api == apiCLI {
-		cli := blockchain_client.NewCLI(service)
+		cli := blockchain_client.NewCLI(services)
 		cli.Run()
 	} else if api == apiREST {
-		server := blockchain_client.NewRESTServer(service, fmt.Sprintf(":%d", restPort))
+		server := blockchain_client.NewRESTServer(services, fmt.Sprintf(":%d", restPort))
 		log.Fatal(server.Run())
 	}
 }

@@ -10,11 +10,11 @@ import (
 )
 
 type CLI struct {
-	service *BlockchainService
+	services *Services
 }
 
-func NewCLI(service *BlockchainService) *CLI {
-	return &CLI{service: service}
+func NewCLI(services *Services) *CLI {
+	return &CLI{services: services}
 }
 
 func (cli *CLI) printUsage() {
@@ -164,7 +164,7 @@ func (cli *CLI) Dispatch(args []string) {
 }
 
 func (cli *CLI) getBalance(address string) {
-	balance, err := cli.service.Balance(address)
+	balance, err := cli.services.Blockchain.Balance(address)
 	if err != nil {
 		log.Printf("getbalance: %v", err)
 		return
@@ -174,8 +174,8 @@ func (cli *CLI) getBalance(address string) {
 }
 
 func (cli *CLI) getAllBalances() {
-	for _, address := range cli.service.Addresses() {
-		balance, err := cli.service.Balance(address)
+	for _, address := range cli.services.Blockchain.Addresses() {
+		balance, err := cli.services.Blockchain.Balance(address)
 		if err != nil {
 			fmt.Printf("Could not get balance of '%s': %v\n", address, err)
 			continue
@@ -186,11 +186,11 @@ func (cli *CLI) getAllBalances() {
 }
 
 func (cli *CLI) createWallet() {
-	fmt.Printf("Your new address: %s", cli.service.CreateWallet())
+	fmt.Printf("Your new address: %s", cli.services.Blockchain.CreateWallet())
 }
 
 func (cli *CLI) addAlias(name string, address string) {
-	if err := cli.service.AddAlias(name, address); err != nil {
+	if err := cli.services.Addresses.Set(name, address); err != nil {
 		log.Printf("alias: %v", err)
 		return
 	}
@@ -199,7 +199,7 @@ func (cli *CLI) addAlias(name string, address string) {
 }
 
 func (cli *CLI) listAddresses() {
-	addresses := cli.service.Addresses()
+	addresses := cli.services.Blockchain.Addresses()
 	if len(addresses) == 0 {
 		fmt.Println("No addresses found")
 	}
@@ -210,7 +210,7 @@ func (cli *CLI) listAddresses() {
 }
 
 func (cli *CLI) listNodes() {
-	nodes := cli.service.ListNodes()
+	nodes := cli.services.Nodes.GetNodeAddresses()
 	if len(nodes) == 0 {
 		fmt.Println("No nodes found")
 	}
@@ -221,7 +221,7 @@ func (cli *CLI) listNodes() {
 }
 
 func (cli *CLI) printChain() {
-	for _, chainBlock := range cli.service.Blocks() {
+	for _, chainBlock := range cli.services.Blockchain.Blocks() {
 		block := chainBlock.Block
 
 		fmt.Printf("Prev. hash: %x\n", block.PrevBlockHash)
@@ -243,13 +243,13 @@ func (cli *CLI) printChain() {
 }
 
 func (cli *CLI) reindexUTXO() {
-	if err := cli.service.ReindexUTXO(); err != nil {
+	if err := cli.services.Blockchain.ReindexUTXO(); err != nil {
 		log.Printf("reindexutxo: %v", err)
 	}
 }
 
 func (cli *CLI) send(from string, to string, amount int) {
-	if err := cli.service.Send(from, to, amount); err != nil {
+	if err := cli.services.Blockchain.Send(from, to, amount); err != nil {
 		log.Printf("send: %v", err)
 	}
 }

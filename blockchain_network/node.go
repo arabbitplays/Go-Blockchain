@@ -10,6 +10,11 @@ import (
 	"example.com/blockchainApp/util"
 )
 
+const (
+	NodeTypeFull  = "full"
+	NodeTypeMiner = "miner"
+)
+
 type Node struct {
 	nodeID        string
 	server        *network.Server
@@ -129,6 +134,14 @@ func (node *Node) MemPool() *blockchain.MemoryPool {
 
 func (node *Node) NodeAddresses() []string {
 	return node.KnownNodes.Snapshot()
+}
+
+// Type reports whether the node runs as a full node or a miner.
+func (node *Node) Type() string {
+	if node.miningAddress != "" {
+		return NodeTypeMiner
+	}
+	return NodeTypeFull
 }
 
 // PrimaryNode returns the hard coded main node
