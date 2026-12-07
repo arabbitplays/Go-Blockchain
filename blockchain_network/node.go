@@ -21,6 +21,7 @@ type Node struct {
 	memPool    *blockchain.MemoryPool
 
 	transitWorker *TransitWorker
+	miningWorker  *MiningWorker
 }
 
 func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
@@ -34,18 +35,25 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	bc := OpenOrCreateBlockchain(dataDir, nodeID)
 	utxoSet := blockchain.NewUTXOSet(bc)
 
+	memPool := blockchain.NewMemoryPool(bc, utxoSet)
+
 	node := Node{
 		nodeID:        nodeID,
 		server:        server,
 		miningAddress: miningAddress,
 		blockchain:    bc,
 		utxoSet:       utxoSet,
-		memPool:       blockchain.NewMemoryPool(bc, utxoSet),
+		memPool:       memPool,
 	}
 	node.KnownNodes.Append("localhost:3000")
 
 	transitWorker := NewTransitWorker(3, node.SendGetDataCommand)
 	node.transitWorker = transitWorker
+
+	if miningAddress != "" {
+		miningWorker := NewMiningWorker(3, miningAddress, bc, memPool, node.BroadcastBlock)
+		node.miningWorker = miningWorker
+	}
 
 	server.RegisterHandler(versionCmd, node.HandleVersionCommand)
 	server.RegisterHandler(versionAckCmd, node.HandleVersionAckCommand)
@@ -91,6 +99,9 @@ func (node *Node) Run() {
 	defer node.Close()
 
 	go node.transitWorker.Run()
+	if node.miningWorker != nil {
+		go node.miningWorker.Run()
+	}
 
 	if primary := node.PrimaryNode(); primary != "" && node.server.Address != primary {
 		node.SendVersionCommand(primary)

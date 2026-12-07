@@ -50,46 +50,5 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 		node.BroadcastTransaction(transaction, []string{payload.AddrFrom})
 	}
 
-	if len(node.miningAddress) > 0 {
-		block, err := node.mineTransactionsInMemPool()
-		if err != nil {
-			return err
-		}
-
-		if block != nil {
-			node.BroadcastBlock(block, []string{})
-		}
-	}
-
 	return nil
-}
-
-func (node *Node) mineTransactionsInMemPool() (*blockchain.Block, error) {
-	transactions := node.memPool.GetValidTransactionsForBlock()
-	if len(transactions) == 0 {
-		fmt.Println("Not enough valid transactions found, waiting for more")
-		return nil, nil
-	}
-
-	cbtx := node.blockchain.NewCoinbaseTX(node.miningAddress, "")
-	transactions = append(transactions, cbtx)
-	newBlock, err := node.blockchain.MineBlock(transactions)
-	if err != nil {
-		return nil, err
-	}
-
-	// TODO bundle these into one transaction or add tip marker to utxo set to achieve better error handling (also in the block command)
-	if err := node.blockchain.AddBlock(newBlock); err != nil {
-		return nil, err
-	}
-	utxo := blockchain.NewUTXOSet(node.blockchain)
-	if err := utxo.Update(newBlock); err != nil {
-		return nil, err
-	}
-
-	for _, tx := range transactions {
-		node.memPool.Remove(tx.ID)
-	}
-
-	return newBlock, nil
 }

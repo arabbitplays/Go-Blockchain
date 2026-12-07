@@ -1,8 +1,6 @@
 package blockchain_network
 
 import (
-	"fmt"
-
 	"example.com/blockchainApp/network"
 	"example.com/blockchainApp/util"
 )
@@ -18,7 +16,6 @@ type versionPayload struct {
 
 func (node *Node) SendVersionCommand(receiver string) {
 	bestHeight := node.blockchain.GetHeight()
-	fmt.Printf("Height: %d\n", bestHeight)
 	payload := versionPayload{currentVersion, bestHeight, node.server.Address}
 	request := network.Request{Command: versionCmd, Data: payload}
 	node.server.SendCommand(receiver, &request)
