@@ -47,7 +47,10 @@ Transactions:
 	for _, tx := range memPool.transactions.Values() {
 		spentOutputsOfTx := make(map[string]struct{})
 		for _, in := range tx.Vin {
-			key := encodeUTXOKey(in.TxID, in.Vout)
+			key, err := encodeUTXOKey(in.TxID, in.Vout)
+			if err != nil {
+				continue Transactions
+			}
 			encodedKey := hex.EncodeToString(key)
 
 			if _, seen := spentOutputs[encodedKey]; seen {
@@ -64,7 +67,7 @@ Transactions:
 		pickedTransactions = append(pickedTransactions, tx)
 
 		for _, in := range tx.Vin {
-			key := encodeUTXOKey(in.TxID, in.Vout)
+			key, _ := encodeUTXOKey(in.TxID, in.Vout)
 			encodedKey := hex.EncodeToString(key)
 			spentOutputs[encodedKey] = struct{}{}
 		}

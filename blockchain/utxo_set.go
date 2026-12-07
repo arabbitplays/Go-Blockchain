@@ -25,14 +25,19 @@ func (u UTXOSet) Reindex() error {
 	utxos := u.blockchain.FindUTXO()
 
 	err := db.Update(func(tx *bolt.Tx) error {
-		tx.DeleteBucket(bucketName)
+		if err := tx.DeleteBucket(bucketName); err != nil && err != bolt.ErrBucketNotFound {
+			return err
+		}
 		b, err := tx.CreateBucket(bucketName)
 		if err != nil {
-			return fmt.Errorf("Failed to recreate bucket %s", utxoBucket)
+			return err
 		}
 
 		for _, utxo := range utxos {
-			key := utxo.getKey()
+			key, err := utxo.getKey()
+			if err != nil {
+				return err
+			}
 			serializedOut, err := util.GobEncode(utxo.output)
 			if err != nil {
 				return err
@@ -50,13 +55,16 @@ func (u UTXOSet) Reindex() error {
 func (u UTXOSet) update(dbTX *bolt.Tx, block *Block) error {
 	b := dbTX.Bucket([]byte(utxoBucket))
 	if b == nil {
-		return fmt.Errorf("Bucket %s does not exist", utxoBucket)
+		return fmt.Errorf("%s: %w", utxoBucket, ErrBucketNotFound)
 	}
 
 	for _, tx := range block.Transactions {
 		if IsCoinbaseTX(tx) == false {
 			for _, in := range tx.Vin {
-				key := encodeUTXOKey(in.TxID, in.Vout)
+				key, err := encodeUTXOKey(in.TxID, in.Vout)
+				if err != nil {
+					return err
+				}
 				if err := b.Delete(key); err != nil {
 					return err
 				}
@@ -64,7 +72,10 @@ func (u UTXOSet) update(dbTX *bolt.Tx, block *Block) error {
 		}
 
 		for outIdx, out := range tx.Vout {
-			key := encodeUTXOKey(tx.ID, outIdx)
+			key, err := encodeUTXOKey(tx.ID, outIdx)
+			if err != nil {
+				return err
+			}
 			outBytes, err := util.GobEncode(out)
 			if err != nil {
 				return err
@@ -88,12 +99,15 @@ func (u UTXOSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, ma
 	err := db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(utxoBucket))
 		if b == nil {
-			return fmt.Errorf("Bucket %s does not exist", utxoBucket)
+			return fmt.Errorf("%s: %w", utxoBucket, ErrBucketNotFound)
 		}
 		c := b.Cursor()
 
 		for k, v := c.First(); k != nil; k, v = c.Next() {
-			txID, outIdx := decodeUTXOKey(k)
+			txID, outIdx, err := decodeUTXOKey(k)
+			if err != nil {
+				return err
+			}
 			encodedTXID := hex.EncodeToString(txID)
 			out, err := util.GobDecode[TXOutput](v)
 			if err != nil {
@@ -120,7 +134,7 @@ func (u UTXOSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
 	err := db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(utxoBucket))
 		if b == nil {
-			return fmt.Errorf("Bucket %s does not exist", utxoBucket)
+			return fmt.Errorf("%s: %w", utxoBucket, ErrBucketNotFound)
 		}
 		c := b.Cursor()
 
@@ -148,10 +162,13 @@ func (u UTXOSet) Contains(txID []byte, outIdx int) bool {
 	err := db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(utxoBucket))
 		if b == nil {
-			return fmt.Errorf("Bucket %s does not exist", utxoBucket)
+			return fmt.Errorf("%s: %w", utxoBucket, ErrBucketNotFound)
 		}
 
-		key := encodeUTXOKey(txID, outIdx)
+		key, err := encodeUTXOKey(txID, outIdx)
+		if err != nil {
+			return err
+		}
 		found = b.Get(key) != nil
 		return nil
 	})

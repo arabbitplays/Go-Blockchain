@@ -2,7 +2,6 @@ package blockchain
 
 import (
 	"fmt"
-	"log"
 
 	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
@@ -28,54 +27,49 @@ func NewOptions() Options {
 	return options
 }
 
-func (opt Options) Store(db *bolt.DB) {
-	err := db.Update(func(tx *bolt.Tx) error {
-		bucketKey := []byte(optionsBucket)
-		b := tx.Bucket(bucketKey)
+func (opt Options) Store(db *bolt.DB) error {
+	return db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket([]byte(optionsBucket))
 		var err error
-
 		if b == nil {
 			b, err = tx.CreateBucket([]byte(optionsBucket))
 			if err != nil {
-				log.Panic(err)
+				return err
 			}
 		}
 
-		optionsBytes, _ := util.GobEncode(opt)
-		err = b.Put([]byte(blockchainOptionsKey), optionsBytes)
+		optionsBytes, err := util.GobEncode(opt)
 		if err != nil {
-			log.Panic(err)
+			return err
 		}
-
-		return nil
+		return b.Put([]byte(blockchainOptionsKey), optionsBytes)
 	})
-	if err != nil {
-		log.Panic(err)
-	}
 }
 
-func LoadOptions(db *bolt.DB) Options {
+func LoadOptions(db *bolt.DB) (Options, error) {
 	var opt Options
 
 	err := db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(optionsBucket))
 		if b == nil {
-			return fmt.Errorf("Bucket %s does not exist", optionsBucket)
+			return fmt.Errorf("%s: %w", optionsBucket, ErrBucketNotFound)
 		}
 
 		bytes := b.Get([]byte(blockchainOptionsKey))
+		if len(bytes) == 0 {
+			return fmt.Errorf("options not found")
+		}
 		optionsPtr, err := util.GobDecode[Options](bytes)
 		if err != nil {
-			return fmt.Errorf("Malformed options stored in db")
+			return err
 		}
 
 		opt = *optionsPtr
-
 		return nil
 	})
 	if err != nil {
-		log.Panic(err)
+		return Options{}, err
 	}
 
-	return opt
+	return opt, nil
 }

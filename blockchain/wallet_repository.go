@@ -47,8 +47,11 @@ func (repo *WalletRepo) CreateNewWallet() *Wallet {
 	return wallet
 }
 
-func (repo *WalletRepo) GetWallet(address string) Wallet {
-	return *repo.Wallets[address]
+func (repo *WalletRepo) GetWallet(address string) (*Wallet, bool) {
+	if repo.Wallets[address] == nil {
+		return nil, false
+	}
+	return repo.Wallets[address], true
 }
 
 func (repo *WalletRepo) loadFromFile() error {

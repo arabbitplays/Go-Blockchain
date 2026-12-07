@@ -112,8 +112,11 @@ func (service *BlockchainService) Send(from string, to string, amount int) error
 	to = service.addresses.Resolve(to)
 
 	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
-	wallet := walletRepo.GetWallet(from)
-	tx, err := blockchain.NewUTXOTransaction(&wallet, to, amount, service.ledger.Blockchain)
+	wallet, found := walletRepo.GetWallet(from)
+	if !found {
+		return fmt.Errorf("Address '%s' is not a wallet on this node", from)
+	}
+	tx, err := blockchain.NewUTXOTransaction(wallet, to, amount, service.ledger.Blockchain)
 	if err != nil {
 		return err
 	}

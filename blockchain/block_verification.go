@@ -52,7 +52,10 @@ func verifyTransactionsDontDoubleCount(transactions []*Transaction) bool {
 		}
 
 		for _, in := range tx.Vin {
-			key := encodeUTXOKey(in.TxID, in.Vout)
+			key, err := encodeUTXOKey(in.TxID, in.Vout)
+			if err != nil {
+				return false
+			}
 			encodedKey := hex.EncodeToString(key)
 
 			if _, seen := spentOutputs[encodedKey]; seen {

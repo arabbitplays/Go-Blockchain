@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
@@ -20,6 +21,15 @@ type Blockchain struct {
 	db        *bolt.DB
 	options   Options
 }
+
+var (
+	ErrBucketNotFound     = errors.New("bucket not found")
+	ErrTipNotFound        = errors.New("tip not found")
+	ErrBlockNotFound      = errors.New("block not found")
+	ErrBlockchainNotFound = errors.New("blockchain not found")
+	ErrBlockchainExists   = errors.New("blockchain already exists")
+	ErrGenesisNotFound    = errors.New("genesis db not found")
+)
 
 const GenesisDBFile = "genesis.db"
 const DBFile = "blockchain_%s.db"
@@ -75,12 +85,12 @@ func (bc *Blockchain) putBlock(tx *bolt.Tx, newBlock *Block) (bool, error) {
 func CreateFromGenesis(dataDir string, nodeID string) (*Blockchain, error) {
 	genesisDBFilePath := GenesisDBFilePath(dataDir)
 	if dbExists(genesisDBFilePath) == false {
-		return nil, fmt.Errorf("No genesis DB exists!")
+		return nil, fmt.Errorf("%s: %w", genesisDBFilePath, ErrGenesisNotFound)
 	}
 
 	dbFile := DBFilePath(dataDir, nodeID)
 	if dbExists(dbFile) {
-		return nil, fmt.Errorf("Blockchain %s already exists!", dbFile)
+		return nil, fmt.Errorf("%s: %w", dbFile, ErrBlockchainExists)
 	}
 
 	_, err := util.CopyFile(genesisDBFilePath, dbFile)
@@ -93,12 +103,12 @@ func CreateFromGenesis(dataDir string, nodeID string) (*Blockchain, error) {
 func Create(dataDir string, nodeID string, options Options) (*Blockchain, error) {
 	dbFile := DBFilePath(dataDir, nodeID)
 	if dbExists(dbFile) {
-		return nil, fmt.Errorf("Blockchain %s already exists!", dbFile)
+		return nil, fmt.Errorf("%s: %w", dbFile, ErrBlockchainExists)
 	}
 
 	db, err := bolt.Open(dbFile, 0600, nil)
 	if err != nil {
-		log.Panic(err)
+		return nil, err
 	}
 
 	var tip []byte
@@ -109,35 +119,42 @@ func Create(dataDir string, nodeID string, options Options) (*Blockchain, error)
 	err = db.Update(func(tx *bolt.Tx) error {
 		b, err := tx.CreateBucket([]byte(blocksBucket))
 		if err != nil {
-			log.Panic(err)
+			return err
 		}
 
-		encodedBlock, _ := util.GobEncode(genesis)
-		err = b.Put(genesis.Hash, encodedBlock)
+		encodedBlock, err := util.GobEncode(genesis)
 		if err != nil {
-			log.Panic(err)
+			return err
+		}
+		if err = b.Put(genesis.Hash, encodedBlock); err != nil {
+			return err
 		}
 
-		err = b.Put([]byte("l"), genesis.Hash)
-		if err != nil {
-			log.Panic(err)
+		if err = b.Put([]byte("l"), genesis.Hash); err != nil {
+			return err
 		}
 
-		tip = genesis.Hash
-
+		tip = append([]byte(nil), genesis.Hash...)
 		return nil
 	})
 	if err != nil {
-		log.Panic(err)
+		db.Close()
+		return nil, err
 	}
 
-	options.Store(db)
+	if err = options.Store(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 
 	bc.tip = tip
 	bc.tipHeight = genesis.Height
 
 	utxoSet := NewUTXOSet(&bc)
-	utxoSet.Reindex()
+	if err = utxoSet.Reindex(); err != nil {
+		db.Close()
+		return nil, err
+	}
 
 	return &bc, nil
 }
@@ -145,12 +162,12 @@ func Create(dataDir string, nodeID string, options Options) (*Blockchain, error)
 func Open(dataDir string, nodeID string) (*Blockchain, error) {
 	dbFile := DBFilePath(dataDir, nodeID)
 	if dbExists(dbFile) == false {
-		return nil, fmt.Errorf("Blockchain %s does not exist, create one first!", dbFile)
+		return nil, fmt.Errorf("%s: %w", dbFile, ErrBlockchainNotFound)
 	}
 
 	db, err := bolt.Open(dbFile, 0600, nil)
 	if err != nil {
-		log.Panic(err)
+		return nil, err
 	}
 
 	var tip []byte
@@ -159,12 +176,12 @@ func Open(dataDir string, nodeID string) (*Blockchain, error) {
 	err = db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(blocksBucket))
 		if b == nil {
-			return fmt.Errorf("bucket %q not found", blocksBucket)
+			return fmt.Errorf("%s: %w", blocksBucket, ErrBucketNotFound)
 		}
 
 		lastHash := b.Get([]byte("l"))
 		if len(lastHash) == 0 {
-			return errors.New("last block hash not found")
+			return ErrTipNotFound
 		}
 		// b.Get returns memory owned by the transaction, so copy it before
 		// the transaction ends.
@@ -172,7 +189,7 @@ func Open(dataDir string, nodeID string) (*Blockchain, error) {
 
 		blockData := b.Get(tip)
 		if len(blockData) == 0 {
-			return fmt.Errorf("block %x not found", tip)
+			return fmt.Errorf("%x: %w", tip, ErrBlockNotFound)
 		}
 
 		lastBlock, err := util.GobDecode[Block](blockData)
@@ -184,10 +201,15 @@ func Open(dataDir string, nodeID string) (*Blockchain, error) {
 		return nil
 	})
 	if err != nil {
-		log.Panic(err)
+		db.Close()
+		return nil, err
 	}
 
-	opt := LoadOptions(db)
+	opt, err := LoadOptions(db)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
 
 	bc := Blockchain{tip: tip, tipHeight: tipHeight, db: db, options: opt}
 
@@ -196,6 +218,17 @@ func Open(dataDir string, nodeID string) (*Blockchain, error) {
 
 func (bc *Blockchain) Close() {
 	bc.db.Close()
+}
+
+func Quarantine(dataDir string, nodeID string) {
+	dbFile := DBFilePath(dataDir, nodeID)
+	if dbExists(dbFile) {
+		backup := dbFile + ".corrupt-" + time.Now().Format("20060102T150405")
+		if renameErr := os.Rename(dbFile, backup); renameErr != nil {
+			log.Panicf("failed to quarantine corrupted blockchain db %s: %v", dbFile, renameErr)
+		}
+		log.Printf("Quarantined corrupted blockchain db to %s", backup)
+	}
 }
 
 func Destroy(dataDir string, nodeID string) {

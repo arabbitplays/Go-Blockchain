@@ -1,13 +1,17 @@
 package blockchain_network
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"syscall"
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
 	"example.com/blockchainApp/sync"
 	"example.com/blockchainApp/util"
+	"github.com/boltdb/bolt"
 )
 
 const (
@@ -72,10 +76,30 @@ func OpenOrCreateBlockchain(dataDir string, nodeID string) *blockchain.Blockchai
 		return bc
 	}
 
+	log.Printf("blockchain open failed for %s: %v", nodeID, err)
+	switch {
+	case errors.Is(err, bolt.ErrTimeout):
+		log.Panicf("blockchain db is locked for %s: %v", nodeID, err)
+	case errors.Is(err, fs.ErrPermission):
+		log.Panicf("blockchain db permission error for %s: %v", nodeID, err)
+	case errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT):
+		log.Panicf("blockchain db storage error for %s: %v", nodeID, err)
+	case errors.Is(err, blockchain.ErrBlockchainNotFound):
+		// fall through to creation
+	default:
+		// likely corrupted/incomplete DB: quarantine and recreate
+		blockchain.Quarantine(dataDir, nodeID)
+	}
+
 	bc, err = blockchain.CreateFromGenesis(dataDir, nodeID)
 	if err == nil {
 		log.Printf("Created a new blockchain for node ID %s from genesis DB\n", nodeID)
 		return bc
+	}
+	if !errors.Is(err, blockchain.ErrGenesisNotFound) {
+		log.Printf("failed to create blockchain from genesis for %s: %v", nodeID, err)
+		// A failed genesis copy can leave a partial DB at the target path.
+		blockchain.Destroy(dataDir, nodeID)
 	}
 
 	opt := blockchain.NewOptions()

@@ -14,7 +14,7 @@ func GobEncode(data any) ([]byte, error) {
 	err := enc.Encode(data)
 	if err != nil {
 		typeName := typeName(data)
-		return nil, fmt.Errorf("encoding %s failed: %v", typeName, err)
+		return nil, fmt.Errorf("encoding %s: %w", typeName, err)
 	}
 
 	return buffer.Bytes(), nil
@@ -27,7 +27,7 @@ func GobDecode[T any](data []byte) (*T, error) {
 	err := decoder.Decode(&result)
 	if err != nil {
 		typeName := typeName(result)
-		return nil, fmt.Errorf("decoding %s failed: %v", typeName, err)
+		return nil, fmt.Errorf("decoding %s: %w", typeName, err)
 	}
 
 	return &result, nil

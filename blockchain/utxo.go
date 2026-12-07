@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
-	"log"
 )
 
 type utxo struct {
@@ -19,31 +18,30 @@ const (
 	utxoKeyLength = txIDLength + outIdxLength
 )
 
-func (utxo utxo) getKey() []byte {
+func (utxo utxo) getKey() ([]byte, error) {
 	return encodeUTXOKey(utxo.txID, utxo.outputIdx)
 }
 
-func encodeUTXOKey(txID []byte, outIdx int) []byte {
+func encodeUTXOKey(txID []byte, outIdx int) ([]byte, error) {
 	if len(txID) != txIDLength {
-		// TODO return this error
-		log.Panic("Invalid transaction id length")
+		return nil, fmt.Errorf("invalid transaction id length: expected %d, got %d", txIDLength, len(txID))
 	}
 
 	key := make([]byte, utxoKeyLength)
 	copy(key[:txIDLength], txID)
 	binary.BigEndian.PutUint32(key[txIDLength:], uint32(outIdx))
 
-	return key
+	return key, nil
 }
 
-func decodeUTXOKey(key []byte) (txID []byte, outIdx int) {
+func decodeUTXOKey(key []byte) ([]byte, int, error) {
 	if len(key) != utxoKeyLength {
-		log.Panic(fmt.Errorf("invalid UTXO key length: got %d, want %d", len(key), utxoKeyLength))
+		return nil, -1, fmt.Errorf("invalid UTXO key length: expected %d, got %d", utxoKeyLength, len(key))
 	}
 
-	txID = make([]byte, txIDLength)
+	txID := make([]byte, txIDLength)
 	copy(txID, key[:txIDLength])
-	outIdx = int(binary.BigEndian.Uint32(key[txIDLength:]))
+	outIdx := int(binary.BigEndian.Uint32(key[txIDLength:]))
 
-	return txID, outIdx
+	return txID, outIdx, nil
 }
