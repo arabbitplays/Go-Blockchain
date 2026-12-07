@@ -52,7 +52,7 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 		utxo := blockchain.NewUTXOSet(node.blockchain)
 		utxo.Update(block) // TODO this is conditional once sidechains are allowed
 
-		node.broadcastBlock(block)
+		node.BroadcastBlock(block, []string{})
 	}
 
 	return nil

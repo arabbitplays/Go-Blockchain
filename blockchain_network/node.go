@@ -112,6 +112,10 @@ func (node *Node) UTXOSet() *blockchain.UTXOSet {
 	return node.utxoSet
 }
 
+func (node *Node) MemPool() *blockchain.MemoryPool {
+	return node.memPool
+}
+
 func (node *Node) NodeAddresses() []string {
 	return node.KnownNodes.Snapshot()
 }

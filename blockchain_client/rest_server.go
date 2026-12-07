@@ -162,7 +162,7 @@ func (server *RESTServer) handleSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := server.service.Send(from, to, request.Amount, request.Mine); err != nil {
+	if err := server.service.Send(from, to, request.Amount); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
@@ -201,7 +201,6 @@ type sendRequest struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
 	Amount int    `json:"amount"`
-	Mine   bool   `json:"mine"`
 }
 
 type aliasRequest struct {

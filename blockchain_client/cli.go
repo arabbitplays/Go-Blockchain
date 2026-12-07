@@ -26,7 +26,7 @@ func (cli *CLI) printUsage() {
 	fmt.Println("  listnodes - Lists all known nodes")
 	fmt.Println("  printchain - Print all the blocks of the blockchain")
 	fmt.Println("  reindexutxo - Rebuild the UTXO set")
-	fmt.Println("  send -from FROM -to TO -amount AMOUNT -mine - Send AMOUNT of coins from FROM address to TO. Mine on the same node, when -mine is set.")
+	fmt.Println("  send -from FROM -to TO -amount AMOUNT - Send AMOUNT of coins from FROM address to TO")
 	fmt.Println("  alias -name NAME -address ADDRESS - Store NAME as the alias for ADDRESS")
 }
 
@@ -73,7 +73,6 @@ func (cli *CLI) Dispatch(args []string) {
 	sendFrom := sendCmd.String("from", "", "Source wallet address")
 	sendTo := sendCmd.String("to", "", "Destination wallet address")
 	sendAmount := sendCmd.Int("amount", 0, "Amount to send")
-	sendMine := sendCmd.Bool("mine", false, "Mine immediately on the same node")
 	aliasName := aliasCmd.String("name", "", "Alias for the address")
 	aliasTo := aliasCmd.String("address", "", "Address to store under the alias")
 
@@ -156,7 +155,7 @@ func (cli *CLI) Dispatch(args []string) {
 	}
 
 	if sendCmd.Parsed() {
-		cli.send(*sendFrom, *sendTo, *sendAmount, *sendMine)
+		cli.send(*sendFrom, *sendTo, *sendAmount)
 	}
 
 	if aliasCmd.Parsed() {
@@ -249,8 +248,8 @@ func (cli *CLI) reindexUTXO() {
 	}
 }
 
-func (cli *CLI) send(from string, to string, amount int, mineInstantly bool) {
-	if err := cli.service.Send(from, to, amount, mineInstantly); err != nil {
+func (cli *CLI) send(from string, to string, amount int) {
+	if err := cli.service.Send(from, to, amount); err != nil {
 		log.Printf("send: %v", err)
 	}
 }

@@ -40,24 +40,24 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 	}
 
 	fmt.Printf("Received transaction %s\n", hex.EncodeToString(transaction.ID))
-	node.memPool.Add(transaction)
 
-	if node.server.Address == node.PrimaryNode() {
-		for _, address := range node.NodeAddresses() {
-			if address != node.server.Address && address != payload.AddrFrom {
-				node.SendInventoryCommand(address, itemTypeTransaction, [][]byte{transaction.ID})
-			}
+	if node.blockchain.VerifyTransaction(transaction) == false {
+		return fmt.Errorf("Invalid transaction %s", hex.EncodeToString(transaction.ID))
+	}
+
+	if node.memPool.Contains(transaction.ID) == false {
+		node.memPool.Add(transaction)
+		node.BroadcastTransaction(transaction, []string{payload.AddrFrom})
+	}
+
+	if len(node.miningAddress) > 0 {
+		block, err := node.mineTransactionsInMemPool()
+		if err != nil {
+			return err
 		}
-	} else {
-		if len(node.miningAddress) > 0 {
-			block, err := node.mineTransactionsInMemPool()
-			if err != nil {
-				return err
-			}
 
-			if block != nil {
-				node.broadcastBlock(block)
-			}
+		if block != nil {
+			node.BroadcastBlock(block, []string{})
 		}
 	}
 
@@ -78,6 +78,7 @@ func (node *Node) mineTransactionsInMemPool() (*blockchain.Block, error) {
 		return nil, err
 	}
 
+	// TODO bundle these into one transaction or add tip marker to utxo set to achieve better error handling (also in the block command)
 	if err := node.blockchain.AddBlock(newBlock); err != nil {
 		return nil, err
 	}
@@ -91,12 +92,4 @@ func (node *Node) mineTransactionsInMemPool() (*blockchain.Block, error) {
 	}
 
 	return newBlock, nil
-}
-
-func (node *Node) broadcastBlock(block *blockchain.Block) {
-	for _, address := range node.NodeAddresses() {
-		if address != node.server.Address {
-			node.SendInventoryCommand(address, itemTypeBlock, [][]byte{block.Hash})
-		}
-	}
 }

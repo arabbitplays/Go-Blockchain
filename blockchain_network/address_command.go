@@ -2,6 +2,7 @@ package blockchain_network
 
 import (
 	"fmt"
+	"slices"
 
 	"example.com/blockchainApp/network"
 	"example.com/blockchainApp/util"
@@ -34,7 +35,7 @@ func (node *Node) HandleAddressCommand(data []byte) error {
 
 	fmt.Printf("Received %d new addresses\n", len(added))
 
-	node.broadcastAddresses(payload.AddrFrom, added)
+	node.broadcastAddresses(added, []string{payload.AddrFrom})
 
 	for _, addr := range added {
 		node.SendVersionCommand(addr)
@@ -43,15 +44,15 @@ func (node *Node) HandleAddressCommand(data []byte) error {
 	return nil
 }
 
-func (node *Node) broadcastAddresses(sender string, addresses []string) {
+func (node *Node) broadcastAddresses(addresses []string, addrBlacklist []string) {
 	if len(addresses) == 0 {
 		return
 	}
 
 	for _, addr := range node.NodeAddresses() {
-		if addr == node.server.Address || addr == sender {
-			continue
+		if addr == node.server.Address || slices.Contains(addrBlacklist, addr) {
 		}
+
 		node.SendAddressCommand(addr, addresses)
 	}
 }

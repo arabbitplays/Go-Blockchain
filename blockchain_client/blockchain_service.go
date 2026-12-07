@@ -12,6 +12,7 @@ type BlockchainService struct {
 	nodeID      string
 	blockchain  *blockchain.Blockchain
 	utxoSet     *blockchain.UTXOSet
+	memPool     *blockchain.MemoryPool
 	node        *blockchain_network.Node
 	addressBook *AddressBook
 }
@@ -22,6 +23,7 @@ func NewBlockchainService(dataDir string, nodeID string, node *blockchain_networ
 		nodeID:      nodeID,
 		blockchain:  node.Blockchain(),
 		utxoSet:     node.UTXOSet(),
+		memPool:     node.MemPool(),
 		node:        node,
 		addressBook: NewAddressBook(dataDir, nodeID),
 	}
@@ -109,9 +111,9 @@ func (service *BlockchainService) ReindexUTXO() error {
 	return service.utxoSet.Reindex()
 }
 
-func (service *BlockchainService) Send(from string, to string, amount int, mineInstantly bool) error {
-	if !mineInstantly && service.node == nil {
-		return fmt.Errorf("send without -mine requires a running node")
+func (service *BlockchainService) Send(from string, to string, amount int) error {
+	if service.node == nil {
+		return fmt.Errorf("send requires a running node")
 	}
 
 	from = service.resolveAddress(from)
@@ -124,21 +126,8 @@ func (service *BlockchainService) Send(from string, to string, amount int, mineI
 		return err
 	}
 
-	if mineInstantly {
-		cbtx := service.blockchain.NewCoinbaseTX(from, "")
-		block, err := service.blockchain.MineBlock([]*blockchain.Transaction{cbtx, tx})
-		if err != nil {
-			return err
-		}
-
-		// TODO bundle these into one transaction or add tip marker to utxo set
-		if err := service.blockchain.AddBlock(block); err != nil {
-			return err
-		}
-		return service.utxoSet.Update(block)
-	}
-
-	service.node.SendTransactionCommand(service.node.PrimaryNode(), tx)
+	service.memPool.Add(tx)
+	service.node.BroadcastTransaction(tx, []string{})
 	return nil
 }
 

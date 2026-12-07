@@ -2,6 +2,7 @@ package blockchain_network
 
 import (
 	"fmt"
+	"slices"
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
@@ -65,4 +66,20 @@ func filterOutKnownTransactions(memPool *blockchain.MemoryPool, transactionIDs [
 		}
 	}
 	return unknownTransactions
+}
+
+func (node *Node) BroadcastBlock(block *blockchain.Block, addrBlacklist []string) {
+	for _, address := range node.NodeAddresses() {
+		if address != node.server.Address && slices.Contains(addrBlacklist, address) == false {
+			node.SendInventoryCommand(address, itemTypeBlock, [][]byte{block.Hash})
+		}
+	}
+}
+
+func (node *Node) BroadcastTransaction(tx *blockchain.Transaction, addrBlacklist []string) {
+	for _, address := range node.NodeAddresses() {
+		if address != node.server.Address && slices.Contains(addrBlacklist, address) == false {
+			node.SendInventoryCommand(address, itemTypeTransaction, [][]byte{tx.ID})
+		}
+	}
 }
