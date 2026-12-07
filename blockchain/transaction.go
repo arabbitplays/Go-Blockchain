@@ -13,9 +13,9 @@ import (
 )
 
 type Transaction struct {
-	ID   []byte
-	Vin  []TXInput
-	Vout []TXOutput
+	ID      []byte
+	Inputs  []TXInput
+	Outputs []TXOutput
 }
 
 // hashableData returns a canonical, deterministic encoding of the transaction
@@ -28,16 +28,16 @@ type Transaction struct {
 func (tx *Transaction) hashableData() []byte {
 	var buf bytes.Buffer
 
-	writeInt64(&buf, int64(len(tx.Vin)))
-	for _, in := range tx.Vin {
+	writeInt64(&buf, int64(len(tx.Inputs)))
+	for _, in := range tx.Inputs {
 		writeBytes(&buf, in.TxID)
 		writeInt64(&buf, int64(in.Vout))
 		writeBytes(&buf, in.Signature)
 		writeBytes(&buf, in.PubKey)
 	}
 
-	writeInt64(&buf, int64(len(tx.Vout)))
-	for _, out := range tx.Vout {
+	writeInt64(&buf, int64(len(tx.Outputs)))
+	for _, out := range tx.Outputs {
 		writeInt64(&buf, int64(out.Value))
 		writeBytes(&buf, out.PubKeyHash)
 	}
@@ -62,7 +62,7 @@ func (tx *Transaction) hash() []byte {
 }
 
 func IsCoinbaseTX(tx *Transaction) bool {
-	return len(tx.Vin) == 1 && tx.Vin[0].Vout == -1
+	return len(tx.Inputs) == 1 && tx.Inputs[0].Vout == -1
 }
 
 func (bc *Blockchain) NewCoinbaseTX(to string, data string) *Transaction {
@@ -143,15 +143,15 @@ func (tx *Transaction) sign(privateKey ecdsa.PrivateKey, prevTXs map[string]Tran
 
 	txCopy := tx.trimmedCopy()
 
-	for inIdx, inCopy := range txCopy.Vin {
+	for inIdx, inCopy := range txCopy.Inputs {
 		prevTX := prevTXs[hex.EncodeToString(inCopy.TxID)]
 
-		txCopy.Vin[inIdx].PubKey = prevTX.Vout[inCopy.Vout].PubKeyHash
+		txCopy.Inputs[inIdx].PubKey = prevTX.Outputs[inCopy.Vout].PubKeyHash
 		txCopy.ID = txCopy.hash()
-		txCopy.Vin[inIdx].PubKey = nil
+		txCopy.Inputs[inIdx].PubKey = nil
 
 		r, s, _ := ecdsa.Sign(rand.Reader, &privateKey, txCopy.ID)
-		tx.Vin[inIdx].Signature = EncodeSignature(r, s)
+		tx.Inputs[inIdx].Signature = EncodeSignature(r, s)
 	}
 }
 
@@ -159,12 +159,12 @@ func (tx *Transaction) trimmedCopy() *Transaction {
 	var inputs []TXInput
 	var outputs []TXOutput
 
-	for _, in := range tx.Vin {
+	for _, in := range tx.Inputs {
 		newIn := TXInput{in.TxID, in.Vout, nil, nil}
 		inputs = append(inputs, newIn)
 	}
 
-	for _, out := range tx.Vout {
+	for _, out := range tx.Outputs {
 		newOut := TXOutput{out.Value, out.PubKeyHash}
 		outputs = append(outputs, newOut)
 	}

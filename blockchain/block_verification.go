@@ -51,7 +51,7 @@ func verifyTransactionsDontDoubleCount(transactions []*Transaction) bool {
 			continue
 		}
 
-		for _, in := range tx.Vin {
+		for _, in := range tx.Inputs {
 			key, err := encodeUTXOKey(in.TxID, in.Vout)
 			if err != nil {
 				return false
@@ -78,7 +78,7 @@ func (bc *Blockchain) verifyCoinbaseTransaction(transactions []*Transaction) boo
 				// only one coinbase tx per block
 				return false
 			}
-			if len(tx.Vout) != 1 || tx.Vout[0].Value > bc.options.BlockSubsidy {
+			if len(tx.Outputs) != 1 || tx.Outputs[0].Value > bc.options.BlockSubsidy {
 				return false
 			}
 			foundCoinbase = true

@@ -251,7 +251,7 @@ func (bc *Blockchain) SignTransaction(privateKey ecdsa.PrivateKey, tx *Transacti
 func (bc *Blockchain) findReferencedTransactions(tx *Transaction) map[string]Transaction {
 	prevTXs := make(map[string]Transaction)
 
-	for _, in := range tx.Vin {
+	for _, in := range tx.Inputs {
 		refTX, err := bc.findTransaction(in.TxID)
 		if err != nil {
 			// Leave the reference out; verify() treats a missing prev tx as

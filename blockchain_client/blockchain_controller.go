@@ -206,8 +206,8 @@ func newBlockResponse(chainBlock ChainBlock) blockResponse {
 }
 
 func newTransactionResponse(tx *blockchain.Transaction) transactionResponse {
-	inputs := make([]inputResponse, 0, len(tx.Vin))
-	for _, in := range tx.Vin {
+	inputs := make([]inputResponse, 0, len(tx.Inputs))
+	for _, in := range tx.Inputs {
 		inputs = append(inputs, inputResponse{
 			TxID:      hex.EncodeToString(in.TxID),
 			Vout:      in.Vout,
@@ -216,8 +216,8 @@ func newTransactionResponse(tx *blockchain.Transaction) transactionResponse {
 		})
 	}
 
-	outputs := make([]outputResponse, 0, len(tx.Vout))
-	for _, out := range tx.Vout {
+	outputs := make([]outputResponse, 0, len(tx.Outputs))
+	for _, out := range tx.Outputs {
 		outputs = append(outputs, outputResponse{
 			Value:      out.Value,
 			PubKeyHash: hex.EncodeToString(out.PubKeyHash),

@@ -231,10 +231,10 @@ func (cli *CLI) printChain() {
 		for txIdx, tx := range block.Transactions {
 			fmt.Printf("Transaction %d:\n", txIdx)
 			fmt.Printf("  ID: %x\n", tx.ID)
-			for inIdx, in := range tx.Vin {
+			for inIdx, in := range tx.Inputs {
 				fmt.Printf("  Input %d: TxID %x, Vout %d, PubKey %x\n", inIdx, in.TxID, in.Vout, in.PubKey)
 			}
-			for outIdx, out := range tx.Vout {
+			for outIdx, out := range tx.Outputs {
 				fmt.Printf("  Output %d: Value %d, PubKeyHash %x\n", outIdx, out.Value, out.PubKeyHash)
 			}
 		}

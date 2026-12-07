@@ -6,7 +6,7 @@ import (
 
 type Ledger struct {
 	Blockchain *Blockchain
-	utxoSet    *UTXOSet
+	utxoSet    *utxoSet
 	MemoryPool *MemoryPool
 }
 

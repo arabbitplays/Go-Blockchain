@@ -8,17 +8,17 @@ import (
 	"github.com/boltdb/bolt"
 )
 
-type UTXOSet struct {
+type utxoSet struct {
 	blockchain *Blockchain
 }
 
 const utxoBucket = "chainstate"
 
-func NewUTXOSet(bc *Blockchain) *UTXOSet {
-	return &UTXOSet{bc}
+func NewUTXOSet(bc *Blockchain) *utxoSet {
+	return &utxoSet{bc}
 }
 
-func (u UTXOSet) Reindex() error {
+func (u utxoSet) Reindex() error {
 	db := u.blockchain.db
 	bucketName := []byte(utxoBucket)
 
@@ -52,7 +52,7 @@ func (u UTXOSet) Reindex() error {
 	return err
 }
 
-func (u UTXOSet) update(dbTX *bolt.Tx, block *Block) error {
+func (u utxoSet) update(dbTX *bolt.Tx, block *Block) error {
 	b := dbTX.Bucket([]byte(utxoBucket))
 	if b == nil {
 		return fmt.Errorf("%s: %w", utxoBucket, ErrBucketNotFound)
@@ -60,7 +60,7 @@ func (u UTXOSet) update(dbTX *bolt.Tx, block *Block) error {
 
 	for _, tx := range block.Transactions {
 		if IsCoinbaseTX(tx) == false {
-			for _, in := range tx.Vin {
+			for _, in := range tx.Inputs {
 				key, err := encodeUTXOKey(in.TxID, in.Vout)
 				if err != nil {
 					return err
@@ -71,7 +71,7 @@ func (u UTXOSet) update(dbTX *bolt.Tx, block *Block) error {
 			}
 		}
 
-		for outIdx, out := range tx.Vout {
+		for outIdx, out := range tx.Outputs {
 			key, err := encodeUTXOKey(tx.ID, outIdx)
 			if err != nil {
 				return err
@@ -90,7 +90,7 @@ func (u UTXOSet) update(dbTX *bolt.Tx, block *Block) error {
 	return nil
 }
 
-func (u UTXOSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, map[string][]int, error) {
+func (u utxoSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, map[string][]int, error) {
 	unspentOutputs := make(map[string][]int)
 	accumulatedValue := 0
 
@@ -126,7 +126,7 @@ func (u UTXOSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, ma
 	return accumulatedValue, unspentOutputs, err
 }
 
-func (u UTXOSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
+func (u utxoSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
 	var unspentOutputs []TXOutput
 
 	db := u.blockchain.db
@@ -155,7 +155,7 @@ func (u UTXOSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
 	return unspentOutputs, err
 }
 
-func (u UTXOSet) Contains(txID []byte, outIdx int) bool {
+func (u utxoSet) Contains(txID []byte, outIdx int) bool {
 	db := u.blockchain.db
 	var found bool
 

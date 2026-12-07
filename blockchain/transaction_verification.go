@@ -37,16 +37,16 @@ func (tx *Transaction) verify(prevTXs map[string]Transaction) bool {
 
 func (tx *Transaction) verifyValueConservation(prevTXs map[string]Transaction) bool {
 	var inputValue, outputValue int
-	for _, in := range tx.Vin {
+	for _, in := range tx.Inputs {
 		prevTX, ok := prevTXs[hex.EncodeToString(in.TxID)]
-		if !ok || in.Vout < 0 || in.Vout >= len(prevTX.Vout) {
+		if !ok || in.Vout < 0 || in.Vout >= len(prevTX.Outputs) {
 			return false
 		}
 
-		inputValue += prevTX.Vout[in.Vout].Value
+		inputValue += prevTX.Outputs[in.Vout].Value
 	}
 
-	for _, out := range tx.Vout {
+	for _, out := range tx.Outputs {
 		if out.Value < 0 {
 			return false
 		}
@@ -60,22 +60,22 @@ func (tx *Transaction) verifySignature(prevTXs map[string]Transaction) bool {
 	txCopy := tx.trimmedCopy()
 	curve := elliptic.P256()
 
-	for inIdx, in := range tx.Vin {
+	for inIdx, in := range tx.Inputs {
 		prevTX, ok := prevTXs[hex.EncodeToString(in.TxID)]
-		if !ok || in.Vout < 0 || in.Vout >= len(prevTX.Vout) {
+		if !ok || in.Vout < 0 || in.Vout >= len(prevTX.Outputs) {
 			return false
 		}
 		if len(in.Signature) != 2*coordinateSize || len(in.PubKey) != 2*coordinateSize {
 			return false
 		}
 
-		prevOutput := prevTX.Vout[in.Vout]
+		prevOutput := prevTX.Outputs[in.Vout]
 		if !in.UsesKey(prevOutput.PubKeyHash) { // check, that the input has the right public key to spend the output
 			return false
 		}
-		txCopy.Vin[inIdx].PubKey = prevOutput.PubKeyHash
+		txCopy.Inputs[inIdx].PubKey = prevOutput.PubKeyHash
 		txCopy.ID = txCopy.hash()
-		txCopy.Vin[inIdx].PubKey = nil
+		txCopy.Inputs[inIdx].PubKey = nil
 
 		r := big.Int{}
 		s := big.Int{}
@@ -98,8 +98,8 @@ func (tx *Transaction) verifySignature(prevTXs map[string]Transaction) bool {
 }
 
 // checks, that all the inputs of a tx are in the utxo set
-func verifyTransactionInputsAreUTXO(tx *Transaction, utxoSet *UTXOSet) bool {
-	for _, in := range tx.Vin {
+func verifyTransactionInputsAreUTXO(tx *Transaction, utxoSet *utxoSet) bool {
+	for _, in := range tx.Inputs {
 		if utxoSet.Contains(in.TxID, in.Vout) == false {
 			return false
 		}

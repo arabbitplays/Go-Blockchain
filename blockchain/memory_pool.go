@@ -9,11 +9,11 @@ import (
 
 type MemoryPool struct {
 	bc           *Blockchain
-	utxoSet      *UTXOSet
+	utxoSet      *utxoSet
 	transactions sync.ConcurrentMap[string, *Transaction]
 }
 
-func NewMemoryPool(bc *Blockchain, utxoSet *UTXOSet) *MemoryPool {
+func NewMemoryPool(bc *Blockchain, utxoSet *utxoSet) *MemoryPool {
 	return &MemoryPool{bc: bc, utxoSet: utxoSet}
 }
 
@@ -46,7 +46,7 @@ func (memPool *MemoryPool) GetValidTransactionsForBlock() []*Transaction {
 Transactions:
 	for _, tx := range memPool.transactions.Values() {
 		spentOutputsOfTx := make(map[string]struct{})
-		for _, in := range tx.Vin {
+		for _, in := range tx.Inputs {
 			key, err := encodeUTXOKey(in.TxID, in.Vout)
 			if err != nil {
 				continue Transactions
@@ -66,7 +66,7 @@ Transactions:
 
 		pickedTransactions = append(pickedTransactions, tx)
 
-		for _, in := range tx.Vin {
+		for _, in := range tx.Inputs {
 			key, _ := encodeUTXOKey(in.TxID, in.Vout)
 			encodedKey := hex.EncodeToString(key)
 			spentOutputs[encodedKey] = struct{}{}
