@@ -4,6 +4,8 @@ import "sync"
 
 const initialCapacity = 32
 
+// ConcurrentQueue is a dynamically growing FIFO queue that can be accessed
+// from multiple goroutines. The zero value is ready to use.
 type ConcurrentQueue[T any] struct {
 	data    []T
 	lock    sync.RWMutex
@@ -11,6 +13,7 @@ type ConcurrentQueue[T any] struct {
 	size    int
 }
 
+// Push appends elems to the back of the queue.
 func (q *ConcurrentQueue[T]) Push(elems ...T) {
 	q.lock.Lock()
 	defer q.lock.Unlock()
@@ -36,6 +39,8 @@ func (q *ConcurrentQueue[T]) Push(elems ...T) {
 	q.size = newSize
 }
 
+// Pop removes and returns the element at the front of the queue. The second
+// return value is false when the queue is empty.
 func (q *ConcurrentQueue[T]) Pop() (T, bool) {
 	q.lock.Lock()
 	defer q.lock.Unlock()
@@ -60,6 +65,8 @@ func (q *ConcurrentQueue[T]) Pop() (T, bool) {
 	return result, true
 }
 
+// Head returns the element at the front of the queue without removing it. The
+// second return value is false when the queue is empty.
 func (q *ConcurrentQueue[T]) Head() (T, bool) {
 	q.lock.RLock()
 	defer q.lock.RUnlock()
@@ -72,6 +79,7 @@ func (q *ConcurrentQueue[T]) Head() (T, bool) {
 	return q.data[q.headIdx], true
 }
 
+// Size returns the number of elements in the queue.
 func (q *ConcurrentQueue[T]) Size() int {
 	q.lock.RLock()
 	defer q.lock.RUnlock()
@@ -79,6 +87,7 @@ func (q *ConcurrentQueue[T]) Size() int {
 	return q.size
 }
 
+// Clear removes all elements from the queue and releases its storage.
 func (q *ConcurrentQueue[T]) Clear() {
 	q.lock.Lock()
 	defer q.lock.Unlock()
