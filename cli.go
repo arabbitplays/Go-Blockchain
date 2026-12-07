@@ -19,28 +19,36 @@ const (
 	apiREST = "rest"
 )
 
-type CLI struct {
-	nodeID string
-}
+type CLI struct{}
 
-func NewCLI(nodeID string) *CLI {
-	return &CLI{nodeID: nodeID}
+func NewCLI() *CLI {
+	return &CLI{}
 }
 
 func (cli *CLI) printUsage() {
 	fmt.Println("Usage:")
+	fmt.Println("  -nodeID ID               Node ID and P2P port (default: oschdi)")
 	fmt.Println("  -node [full | miner]     Node type (default: full)")
 	fmt.Println("  -api  [cli | rest]       Interface to expose (default: cli)")
+	fmt.Println("  -restPort PORT           REST API port when -api rest is set (default: 8080)")
 	fmt.Println("  -miningAddress ADDRESS   Required when -node miner is set")
 }
 
 func (cli *CLI) Dispatch(args []string) {
 	flags := flag.NewFlagSet("blockchainApp", flag.ContinueOnError)
+	nodeID := flags.String("nodeID", "oschdi", "Node ID and P2P port")
 	node := flags.String("node", nodeFull, "Node type: full or miner")
 	api := flags.String("api", apiCLI, "Interface: cli or rest")
+	restPort := flags.Int("restPort", 8080, "REST API port")
 	miningAddress := flags.String("miningAddress", "", "Address that receives mining rewards (required for -node miner)")
 
 	if err := flags.Parse(args); err != nil {
+		cli.printUsage()
+		return
+	}
+
+	if *nodeID == "" {
+		fmt.Println("-nodeID must not be empty")
 		cli.printUsage()
 		return
 	}
@@ -57,31 +65,37 @@ func (cli *CLI) Dispatch(args []string) {
 		return
 	}
 
+	if *restPort < 1 || *restPort > 65535 {
+		fmt.Printf("invalid -restPort %d: expected a port between 1 and 65535\n", *restPort)
+		cli.printUsage()
+		return
+	}
+
 	if *node == nodeMiner && *miningAddress == "" {
 		fmt.Println("-miningAddress is required when -node miner is set")
 		cli.printUsage()
 		return
 	}
 
-	cli.run(*node, *api, *miningAddress)
+	cli.run(*node, *api, *miningAddress, *nodeID, *restPort)
 }
 
-func (cli *CLI) run(nodeType, api, miningAddress string) {
+func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int) {
 	var node *blockchain_network.Node
 	if nodeType == nodeFull {
-		node = blockchain_network.NewNode(dataDir, cli.nodeID, "")
+		node = blockchain_network.NewNode(dataDir, nodeID, "")
 	} else if nodeType == nodeMiner {
-		node = blockchain_network.NewNode(dataDir, cli.nodeID, miningAddress)
+		node = blockchain_network.NewNode(dataDir, nodeID, miningAddress)
 	}
 
 	go node.Run()
 
-	service := blockchain_client.NewBlockchainService(dataDir, cli.nodeID, node)
+	service := blockchain_client.NewBlockchainService(dataDir, nodeID, node)
 	if api == apiCLI {
 		cli := blockchain_client.NewCLI(service)
 		cli.Run()
 	} else if api == apiREST {
-		server := blockchain_client.NewRESTServer(service, ":8080")
+		server := blockchain_client.NewRESTServer(service, fmt.Sprintf(":%d", restPort))
 		log.Fatal(server.Run())
 	}
 }
