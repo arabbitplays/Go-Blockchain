@@ -29,13 +29,13 @@ func (node *Node) HandleGetDataCommand(data []byte) error {
 
 	switch payload.ItemType {
 	case itemTypeBlock:
-		block, err := node.blockchain.GetBlock(payload.ItemID)
+		block, err := node.ledger.Blockchain.GetBlock(payload.ItemID)
 		if err != nil {
 			return err
 		}
 		node.SendBlockCommand(payload.AddrFrom, block)
 	case itemTypeTransaction:
-		tx, err := node.memPool.Get(payload.ItemID)
+		tx, err := node.ledger.MemoryPool.Get(payload.ItemID)
 		if err != nil {
 			return err
 		}

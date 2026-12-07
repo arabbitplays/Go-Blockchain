@@ -21,9 +21,7 @@ type Node struct {
 	KnownNodes    sync.ConcurrentSlice[string]
 	miningAddress string
 
-	blockchain *blockchain.Blockchain
-	utxoSet    *blockchain.UTXOSet
-	memPool    *blockchain.MemoryPool
+	ledger *blockchain.Ledger
 
 	transitWorker *TransitWorker
 	miningWorker  *MiningWorker
@@ -38,17 +36,13 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	server := network.NewServer(nodeAddress)
 
 	bc := OpenOrCreateBlockchain(dataDir, nodeID)
-	utxoSet := blockchain.NewUTXOSet(bc)
-
-	memPool := blockchain.NewMemoryPool(bc, utxoSet)
+	ledger := blockchain.NewLedger(bc)
 
 	node := Node{
 		nodeID:        nodeID,
 		server:        server,
 		miningAddress: miningAddress,
-		blockchain:    bc,
-		utxoSet:       utxoSet,
-		memPool:       memPool,
+		ledger:        ledger,
 	}
 	node.KnownNodes.Append("localhost:3000")
 
@@ -56,7 +50,7 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	node.transitWorker = transitWorker
 
 	if miningAddress != "" {
-		miningWorker := NewMiningWorker(3, miningAddress, bc, memPool, node.BroadcastBlock)
+		miningWorker := NewMiningWorker(3, miningAddress, node.ledger, node.BroadcastBlock)
 		node.miningWorker = miningWorker
 	}
 
@@ -117,19 +111,19 @@ func (node *Node) Run() {
 
 func (node *Node) Close() {
 	node.server.Stop()
-	node.blockchain.Close()
+	node.ledger.Blockchain.Close()
+}
+
+func (node *Node) Ledger() *blockchain.Ledger {
+	return node.ledger
 }
 
 func (node *Node) Blockchain() *blockchain.Blockchain {
-	return node.blockchain
-}
-
-func (node *Node) UTXOSet() *blockchain.UTXOSet {
-	return node.utxoSet
+	return node.ledger.Blockchain
 }
 
 func (node *Node) MemPool() *blockchain.MemoryPool {
-	return node.memPool
+	return node.ledger.MemoryPool
 }
 
 func (node *Node) NodeAddresses() []string {

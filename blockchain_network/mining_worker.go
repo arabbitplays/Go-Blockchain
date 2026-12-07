@@ -13,18 +13,16 @@ type MiningWorker struct {
 	delay         time.Duration
 	miningAddress string
 
-	blockchain *blockchain.Blockchain
-	memPool    *blockchain.MemoryPool
+	ledger *blockchain.Ledger
 
 	blockBroadcastCommand BlockBroadcastCommand
 }
 
-func NewMiningWorker(secondsDelay int, miningAddress string, bc *blockchain.Blockchain, memPool *blockchain.MemoryPool, broadcastCmd BlockBroadcastCommand) *MiningWorker {
+func NewMiningWorker(secondsDelay int, miningAddress string, ledger *blockchain.Ledger, broadcastCmd BlockBroadcastCommand) *MiningWorker {
 	worker := MiningWorker{
 		delay:                 time.Duration(secondsDelay) * time.Second,
 		miningAddress:         miningAddress,
-		blockchain:            bc,
-		memPool:               memPool,
+		ledger:                ledger,
 		blockBroadcastCommand: broadcastCmd,
 	}
 	return &worker
@@ -46,29 +44,21 @@ func (worker *MiningWorker) Run() {
 }
 
 func (worker *MiningWorker) mineTransactionsInMemPool() (*blockchain.Block, error) {
-	transactions := worker.memPool.GetValidTransactionsForBlock()
+	transactions := worker.ledger.MemoryPool.GetValidTransactionsForBlock()
 	if len(transactions) == 0 {
 		return nil, nil
 	}
 
-	cbtx := worker.blockchain.NewCoinbaseTX(worker.miningAddress, "")
+	cbtx := worker.ledger.Blockchain.NewCoinbaseTX(worker.miningAddress, "")
 	transactions = append(transactions, cbtx)
-	newBlock, err := worker.blockchain.MineBlock(transactions)
+	newBlock, err := worker.ledger.Blockchain.MineBlock(transactions)
 	if err != nil {
 		return nil, err
 	}
 
-	// TODO bundle these into one transaction or add tip marker to utxo set to achieve better error handling (also in the block command)
-	if err := worker.blockchain.AddBlock(newBlock); err != nil {
+	err = worker.ledger.AcceptBlock(newBlock)
+	if err != nil {
 		return nil, err
-	}
-	utxo := blockchain.NewUTXOSet(worker.blockchain)
-	if err := utxo.Update(newBlock); err != nil {
-		return nil, err
-	}
-
-	for _, tx := range transactions {
-		worker.memPool.Remove(tx.ID)
 	}
 
 	return newBlock, nil

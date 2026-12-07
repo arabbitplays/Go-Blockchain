@@ -48,30 +48,28 @@ func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
 	return newBlock, nil
 }
 
-// Adds a block to the blockchain database and updates the tip if the block is the tip of the longest subchain
-// Does not validate, it assumes, that the block has a predecessor in the database and a valid proof of work
-func (bc *Blockchain) AddBlock(newBlock *Block) error {
-	err := bc.db.Update(func(tx *bolt.Tx) error {
-		b := tx.Bucket([]byte(blocksBucket))
-		encodedBlock, _ := util.GobEncode(newBlock)
-		err := b.Put(newBlock.Hash, encodedBlock)
+func (bc *Blockchain) putBlock(tx *bolt.Tx, newBlock *Block) (bool, error) {
+	b := tx.Bucket([]byte(blocksBucket))
+	encodedBlock, err := util.GobEncode(newBlock)
+	if err != nil {
+		return false, err
+	}
+
+	err = b.Put(newBlock.Hash, encodedBlock)
+	if err != nil {
+		return false, err
+	}
+
+	if newBlock.Height > bc.tipHeight {
+		err = b.Put([]byte("l"), newBlock.Hash)
 		if err != nil {
-			return err
+			return false, err
 		}
 
-		if newBlock.Height > bc.tipHeight {
-			err = b.Put([]byte("l"), newBlock.Hash)
-			if err != nil {
-				return err
-			}
+		return true, nil
+	}
 
-			bc.tip = newBlock.Hash
-			bc.tipHeight = newBlock.Height
-		}
-
-		return nil
-	})
-	return err
+	return false, nil
 }
 
 func CreateFromGenesis(dataDir string, nodeID string) (*Blockchain, error) {

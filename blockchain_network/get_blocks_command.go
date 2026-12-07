@@ -23,7 +23,7 @@ func (node *Node) HandleGetBlocksCommand(data []byte) error {
 		return err
 	}
 
-	blockHashes := node.blockchain.GetBlockHashes()
+	blockHashes := node.ledger.Blockchain.GetBlockHashes()
 	blockHashes = util.ReverseSlice(blockHashes)
 	node.SendInventoryCommand(payload.AddrFrom, itemTypeBlock, blockHashes)
 

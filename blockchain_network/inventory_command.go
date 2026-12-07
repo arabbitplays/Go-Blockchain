@@ -37,10 +37,10 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 	fmt.Printf("Received inventory with %d items\n", len(payload.Items))
 
 	if payload.ItemType == itemTypeBlock {
-		unknownBlocks := filterOutKnownBlocks(node.blockchain, payload.Items)
+		unknownBlocks := filterOutKnownBlocks(node.ledger.Blockchain, payload.Items)
 		node.transitWorker.AddBlocks(payload.AddrFrom, unknownBlocks)
 	} else if payload.ItemType == itemTypeTransaction {
-		unknownTransactions := filterOutKnownTransactions(node.memPool, payload.Items)
+		unknownTransactions := filterOutKnownTransactions(node.ledger.MemoryPool, payload.Items)
 		node.transitWorker.AddTransactions(payload.AddrFrom, unknownTransactions)
 	}
 

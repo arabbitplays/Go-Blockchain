@@ -26,6 +26,9 @@ func newTestBlockchainAt(t *testing.T, dbPath string) (*Blockchain, *Block) {
 		if err != nil {
 			return err
 		}
+		if _, err := tx.CreateBucketIfNotExists([]byte(utxoBucket)); err != nil {
+			return err
+		}
 
 		encoded, err := util.GobEncode(genesis)
 		if err != nil {
@@ -87,7 +90,7 @@ func assertTip(t *testing.T, bc *Blockchain, want *Block) {
 	}
 }
 
-func TestAddBlockUpdatesTipToLongestSubchain(t *testing.T) {
+func TestAcceptBlockUpdatesTipToLongestSubchain(t *testing.T) {
 	_, genesis := newTestBlockchain(t)
 
 	// Multiple subchains branching from genesis:
@@ -121,9 +124,10 @@ func TestAddBlockUpdatesTipToLongestSubchain(t *testing.T) {
 		i := i
 		t.Run(names[i], func(t *testing.T) {
 			bc, _ := newTestBlockchain(t)
+			ledger := NewLedger(bc)
 			for _, block := range order[:i+1] {
-				if err := bc.AddBlock(block); err != nil {
-					t.Fatalf("AddBlock(%q): %v", block.Hash, err)
+				if err := ledger.AcceptBlock(block); err != nil {
+					t.Fatalf("AcceptBlock(%q): %v", block.Hash, err)
 				}
 			}
 			assertTip(t, bc, wantTips[i])
@@ -132,9 +136,10 @@ func TestAddBlockUpdatesTipToLongestSubchain(t *testing.T) {
 
 	t.Run("all subchain blocks are stored", func(t *testing.T) {
 		bc, _ := newTestBlockchain(t)
+		ledger := NewLedger(bc)
 		for _, block := range order {
-			if err := bc.AddBlock(block); err != nil {
-				t.Fatalf("AddBlock(%q): %v", block.Hash, err)
+			if err := ledger.AcceptBlock(block); err != nil {
+				t.Fatalf("AcceptBlock(%q): %v", block.Hash, err)
 			}
 		}
 

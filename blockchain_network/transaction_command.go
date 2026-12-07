@@ -41,12 +41,12 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 
 	fmt.Printf("Received transaction %s\n", hex.EncodeToString(transaction.ID))
 
-	if node.blockchain.VerifyTransaction(transaction) == false {
+	if node.ledger.Blockchain.VerifyTransaction(transaction) == false {
 		return fmt.Errorf("Invalid transaction %s", hex.EncodeToString(transaction.ID))
 	}
 
-	if node.memPool.Contains(transaction.ID) == false {
-		node.memPool.Add(transaction)
+	if node.ledger.MemoryPool.Contains(transaction.ID) == false {
+		node.ledger.MemoryPool.Add(transaction)
 		node.BroadcastTransaction(transaction, []string{payload.AddrFrom})
 	}
 

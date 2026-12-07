@@ -22,21 +22,13 @@ func (u UTXOSet) Reindex() error {
 	db := u.blockchain.db
 	bucketName := []byte(utxoBucket)
 
-	err := db.Update(func(tx *bolt.Tx) error {
-		tx.DeleteBucket(bucketName)
-		_, err := tx.CreateBucket(bucketName)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-
 	utxos := u.blockchain.FindUTXO()
 
-	db.Update(func(tx *bolt.Tx) error {
-		b := tx.Bucket(bucketName)
-		if b == nil {
-			return fmt.Errorf("Bucket %s does not exist", utxoBucket)
+	err := db.Update(func(tx *bolt.Tx) error {
+		tx.DeleteBucket(bucketName)
+		b, err := tx.CreateBucket(bucketName)
+		if err != nil {
+			return fmt.Errorf("Failed to recreate bucket %s", utxoBucket)
 		}
 
 		for _, utxo := range utxos {
@@ -52,44 +44,39 @@ func (u UTXOSet) Reindex() error {
 		return nil
 	})
 
-	return nil
+	return err
 }
 
-func (u UTXOSet) Update(block *Block) error {
-	db := u.blockchain.db
+func (u UTXOSet) update(dbTX *bolt.Tx, block *Block) error {
+	b := dbTX.Bucket([]byte(utxoBucket))
+	if b == nil {
+		return fmt.Errorf("Bucket %s does not exist", utxoBucket)
+	}
 
-	err := db.Update(func(dbTX *bolt.Tx) error {
-		b := dbTX.Bucket([]byte(utxoBucket))
-		if b == nil {
-			return fmt.Errorf("Bucket %s does not exist", utxoBucket)
-		}
-
-		for _, tx := range block.Transactions {
-			if IsCoinbaseTX(tx) == false {
-				for _, in := range tx.Vin {
-					key := encodeUTXOKey(in.TxID, in.Vout)
-					if err := b.Delete(key); err != nil {
-						return err
-					}
-				}
-			}
-
-			for outIdx, out := range tx.Vout {
-				key := encodeUTXOKey(tx.ID, outIdx)
-				outBytes, err := util.GobEncode(out)
-				if err != nil {
-					return err
-				}
-
-				if err = b.Put(key, outBytes); err != nil {
+	for _, tx := range block.Transactions {
+		if IsCoinbaseTX(tx) == false {
+			for _, in := range tx.Vin {
+				key := encodeUTXOKey(in.TxID, in.Vout)
+				if err := b.Delete(key); err != nil {
 					return err
 				}
 			}
 		}
 
-		return nil
-	})
-	return err
+		for outIdx, out := range tx.Vout {
+			key := encodeUTXOKey(tx.ID, outIdx)
+			outBytes, err := util.GobEncode(out)
+			if err != nil {
+				return err
+			}
+
+			if err = b.Put(key, outBytes); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 func (u UTXOSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, map[string][]int, error) {

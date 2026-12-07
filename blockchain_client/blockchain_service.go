@@ -8,13 +8,11 @@ import (
 )
 
 type BlockchainService struct {
-	dataDir    string
-	nodeID     string
-	blockchain *blockchain.Blockchain
-	utxoSet    *blockchain.UTXOSet
-	memPool    *blockchain.MemoryPool
-	node       *blockchain_network.Node
-	addresses  *AddressService
+	dataDir   string
+	nodeID    string
+	ledger    *blockchain.Ledger
+	node      *blockchain_network.Node
+	addresses *AddressService
 }
 
 func NewBlockchainService(dataDir string, nodeID string, node *blockchain_network.Node) *BlockchainService {
@@ -23,13 +21,11 @@ func NewBlockchainService(dataDir string, nodeID string, node *blockchain_networ
 
 func newBlockchainService(dataDir string, nodeID string, node *blockchain_network.Node, addresses *AddressService) *BlockchainService {
 	return &BlockchainService{
-		dataDir:    dataDir,
-		nodeID:     nodeID,
-		blockchain: node.Blockchain(),
-		utxoSet:    node.UTXOSet(),
-		memPool:    node.MemPool(),
-		node:       node,
-		addresses:  addresses,
+		dataDir:   dataDir,
+		nodeID:    nodeID,
+		ledger:    node.Ledger(),
+		node:      node,
+		addresses: addresses,
 	}
 }
 
@@ -41,7 +37,7 @@ func (service *BlockchainService) Balance(address string) (int, error) {
 	}
 
 	publicKeyHash := blockchain.GetPubKeyHashFromAddress([]byte(address))
-	unspentOutputs, err := service.utxoSet.FindUnspentOutputs(publicKeyHash)
+	unspentOutputs, err := service.ledger.FindUnspentOutputs(publicKeyHash)
 	if err != nil {
 		return 0, err
 	}
@@ -86,13 +82,13 @@ type ChainBlock struct {
 
 func (service *BlockchainService) Blocks() []ChainBlock {
 	var blocks []ChainBlock
-	iter := service.blockchain.Iterator()
+	iter := service.ledger.Blockchain.Iterator()
 
 	for {
 		block := iter.Next()
 		blocks = append(blocks, ChainBlock{
 			Block:            block,
-			ProofOfWorkValid: service.blockchain.VerifyProofOfWork(block),
+			ProofOfWorkValid: service.ledger.Blockchain.VerifyProofOfWork(block),
 		})
 
 		if len(block.PrevBlockHash) == 0 {
@@ -104,7 +100,7 @@ func (service *BlockchainService) Blocks() []ChainBlock {
 }
 
 func (service *BlockchainService) ReindexUTXO() error {
-	return service.utxoSet.Reindex()
+	return service.ledger.ReindexUTXO()
 }
 
 func (service *BlockchainService) Send(from string, to string, amount int) error {
@@ -117,12 +113,12 @@ func (service *BlockchainService) Send(from string, to string, amount int) error
 
 	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
 	wallet := walletRepo.GetWallet(from)
-	tx, err := blockchain.NewUTXOTransaction(&wallet, to, amount, service.blockchain)
+	tx, err := blockchain.NewUTXOTransaction(&wallet, to, amount, service.ledger.Blockchain)
 	if err != nil {
 		return err
 	}
 
-	service.memPool.Add(tx)
+	service.ledger.MemoryPool.Add(tx)
 	service.node.BroadcastTransaction(tx, []string{})
 	return nil
 }

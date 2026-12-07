@@ -40,18 +40,17 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 	}
 
 	// check if the block is already known
-	if _, err = node.blockchain.GetBlock(block.Hash); err == nil {
+	if _, err = node.ledger.Blockchain.GetBlock(block.Hash); err == nil {
 		return nil
 	}
 
 	fmt.Printf("Received new block %s\n", hex.EncodeToString(block.Hash))
 
-	if node.blockchain.VerifyNextBlock(block) {
-		node.blockchain.AddBlock(block)
-
-		utxo := blockchain.NewUTXOSet(node.blockchain)
-		utxo.Update(block) // TODO this is conditional once sidechains are allowed
-
+	if node.ledger.Blockchain.VerifyNextBlock(block) {
+		err := node.ledger.AcceptBlock(block)
+		if err != nil {
+			return err
+		}
 		node.BroadcastBlock(block, []string{})
 	}
 

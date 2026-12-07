@@ -15,7 +15,7 @@ type versionPayload struct {
 }
 
 func (node *Node) SendVersionCommand(receiver string) {
-	bestHeight := node.blockchain.GetHeight()
+	bestHeight := node.ledger.Blockchain.GetHeight()
 	payload := versionPayload{currentVersion, bestHeight, node.server.Address}
 	request := network.Request{Command: versionCmd, Data: payload}
 	node.server.SendCommand(receiver, &request)
@@ -30,7 +30,7 @@ func (node *Node) HandleVersionCommand(data []byte) error {
 	node.SendVersionAckCommand(payload.AddrFrom)
 	node.SendAddressCommand(payload.AddrFrom, node.KnownNodes.Snapshot())
 
-	myBestHeight := node.blockchain.GetHeight()
+	myBestHeight := node.ledger.Blockchain.GetHeight()
 	if myBestHeight < payload.BestHeight {
 		node.SendGetBlocksCommand(payload.AddrFrom)
 	} else if payload.BestHeight < myBestHeight {
