@@ -18,7 +18,7 @@ type getDataPayload struct {
 func (node *Node) SendGetDataCommand(receiver string, itemType int, itemID []byte) {
 	payload := getDataPayload{itemType, itemID, node.server.Address}
 	request := network.Request{Command: getDataCmd, Data: payload}
-	node.server.SendCommand(receiver, &request)
+	node.sendCommand(receiver, &request)
 }
 
 func (node *Node) HandleGetDataCommand(data []byte) error {

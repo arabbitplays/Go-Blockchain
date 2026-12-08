@@ -85,6 +85,25 @@ func (s *ConcurrentSlice[T]) Snapshot() []T {
 	return result
 }
 
+// Delete removes all elements for which shouldDelete returns true.
+func (s *ConcurrentSlice[T]) Delete(shouldDelete func(T) bool) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	kept := s.data[:0]
+	for _, elem := range s.data {
+		if !shouldDelete(elem) {
+			kept = append(kept, elem)
+		}
+	}
+	// clear trailing references so removed elements can be GC'd
+	var zero T
+	for i := len(kept); i < len(s.data); i++ {
+		s.data[i] = zero
+	}
+	s.data = kept
+}
+
 // Clear removes all elements and releases the underlying storage.
 func (s *ConcurrentSlice[T]) Clear() {
 	s.lock.Lock()

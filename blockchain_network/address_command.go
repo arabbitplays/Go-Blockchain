@@ -18,7 +18,7 @@ type addressPayload struct {
 func (node *Node) SendAddressCommand(receiver string, addresses []string) {
 	payload := addressPayload{addresses, node.server.Address}
 	request := network.Request{Command: addressCmd, Data: payload}
-	node.server.SendCommand(receiver, &request)
+	node.sendCommand(receiver, &request)
 }
 
 func (node *Node) HandleAddressCommand(data []byte) error {

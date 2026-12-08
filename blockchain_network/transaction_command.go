@@ -25,7 +25,7 @@ func (node *Node) SendTransactionCommand(receiver string, transaction *blockchai
 
 	payload := transactionPayload{serializedTransaction, node.server.Address}
 	request := network.Request{Command: transactionCmd, Data: payload}
-	node.server.SendCommand(receiver, &request)
+	node.sendCommand(receiver, &request)
 }
 
 func (node *Node) HandleTransactionCommand(data []byte) error {

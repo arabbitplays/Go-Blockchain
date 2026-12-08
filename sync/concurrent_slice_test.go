@@ -139,6 +139,50 @@ func TestConcurrentSlice_SnapshotIsCopy(t *testing.T) {
 	}
 }
 
+func TestConcurrentSlice_Delete(t *testing.T) {
+	var s ConcurrentSlice[int]
+	s.Append(1, 2, 3, 4, 5, 6)
+
+	s.Delete(func(v int) bool { return v%2 == 0 })
+
+	want := []int{1, 3, 5}
+	if got := s.Snapshot(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("after Delete evens: Snapshot() = %v, want %v", got, want)
+	}
+	if got := s.Size(); got != len(want) {
+		t.Fatalf("after Delete evens: Size() = %d, want %d", got, len(want))
+	}
+
+	// no matches is a no-op
+	s.Delete(func(v int) bool { return v > 100 })
+	if got := s.Snapshot(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("after no-op Delete: Snapshot() = %v, want %v", got, want)
+	}
+
+	// delete all matches
+	s.Delete(func(v int) bool { return true })
+	if got := s.Size(); got != 0 {
+		t.Fatalf("after deleting all: Size() = %d, want 0", got)
+	}
+	if got := s.Snapshot(); !reflect.DeepEqual(got, []int{}) {
+		t.Fatalf("after deleting all: Snapshot() = %v, want []", got)
+	}
+
+	// slice remains usable after delete-all
+	s.Append(7)
+	if got := s.Snapshot(); !reflect.DeepEqual(got, []int{7}) {
+		t.Fatalf("after reusing deleted slice: Snapshot() = %v, want [7]", got)
+	}
+}
+
+func TestConcurrentSlice_DeleteEmpty(t *testing.T) {
+	var s ConcurrentSlice[int]
+	s.Delete(func(v int) bool { return true })
+	if got := s.Size(); got != 0 {
+		t.Fatalf("Delete on empty slice: Size() = %d, want 0", got)
+	}
+}
+
 func TestConcurrentSlice_Clear(t *testing.T) {
 	var s ConcurrentSlice[int]
 

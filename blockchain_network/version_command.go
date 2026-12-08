@@ -18,7 +18,7 @@ func (node *Node) SendVersionCommand(receiver string) {
 	bestHeight := node.ledger.Blockchain.GetHeight()
 	payload := versionPayload{currentVersion, bestHeight, node.server.Address}
 	request := network.Request{Command: versionCmd, Data: payload}
-	node.server.SendCommand(receiver, &request)
+	node.sendCommand(receiver, &request)
 }
 
 func (node *Node) HandleVersionCommand(data []byte) error {

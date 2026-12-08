@@ -25,7 +25,7 @@ func (node *Node) SendBlockCommand(receiver string, block *blockchain.Block) {
 
 	payload := blockPayload{serializedBlock, node.server.Address}
 	request := network.Request{Command: blockCmd, Data: payload}
-	node.server.SendCommand(receiver, &request)
+	node.sendCommand(receiver, &request)
 }
 
 func (node *Node) HandleBlockCommand(data []byte) error {

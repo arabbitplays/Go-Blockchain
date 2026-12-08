@@ -14,7 +14,7 @@ type versionAckPayload struct {
 func (node *Node) SendVersionAckCommand(receiver string) {
 	payload := versionAckPayload{node.server.Address}
 	request := network.Request{Command: versionAckCmd, Data: payload}
-	node.server.SendCommand(receiver, &request)
+	node.sendCommand(receiver, &request)
 }
 
 func (node *Node) HandleVersionAckCommand(data []byte) error {

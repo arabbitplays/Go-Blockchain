@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"syscall"
+	"time"
 
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
@@ -18,6 +19,8 @@ const (
 	NodeTypeFull  = "full"
 	NodeTypeMiner = "miner"
 )
+
+const connectionTimeout = 10 * time.Second
 
 type Node struct {
 	nodeID        string
@@ -37,7 +40,7 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	}
 
 	nodeAddress := fmt.Sprintf("localhost:%s", nodeID)
-	server := network.NewServer(nodeAddress)
+	server := network.NewServer(nodeAddress, connectionTimeout)
 
 	bc := OpenOrCreateBlockchain(dataDir, nodeID)
 	ledger := blockchain.NewLedger(bc)
@@ -169,4 +172,22 @@ func (node *Node) PrimaryNode() string {
 		log.Panic("No main node is set")
 	}
 	return primary
+}
+
+func (node *Node) sendCommand(address string, request *network.Request) {
+	err := node.server.SendCommand(address, request)
+
+	if err != nil {
+		if errors.Is(err, network.ErrAddressUnavailable) {
+			node.removePeerNode(address)
+			return
+		}
+		log.Printf("Error sending %s to %s: %w", request.Command, address, err)
+	}
+}
+
+func (node *Node) removePeerNode(address string) {
+	node.KnownNodes.Delete(func(x string) bool {
+		return x == address
+	})
 }
