@@ -1,6 +1,9 @@
 package sync
 
-import "sync"
+import (
+	"iter"
+	"sync"
+)
 
 const initialCapacity = 32
 
@@ -18,6 +21,28 @@ func (q *ConcurrentQueue[T]) Push(elems ...T) {
 	q.lock.Lock()
 	defer q.lock.Unlock()
 
+	q.pushLocked(elems...)
+}
+
+// PushUnique appends elem to the back of the queue if no existing element is
+// considered equal by equal. It reports whether elem was appended. The scan is
+// performed while holding the write lock, so concurrent PushUnique calls with
+// an equality comparator cannot insert duplicates.
+func (q *ConcurrentQueue[T]) PushUnique(elem T, equal func(a, b T) bool) bool {
+	q.lock.Lock()
+	defer q.lock.Unlock()
+
+	for i := 0; i < q.size; i++ {
+		if equal(q.data[(q.headIdx+i)%len(q.data)], elem) {
+			return false
+		}
+	}
+
+	q.pushLocked(elem)
+	return true
+}
+
+func (q *ConcurrentQueue[T]) pushLocked(elems ...T) {
 	if len(q.data) == 0 {
 		q.data = make([]T, initialCapacity)
 	}
@@ -85,6 +110,72 @@ func (q *ConcurrentQueue[T]) Size() int {
 	defer q.lock.RUnlock()
 
 	return q.size
+}
+
+// Iterator returns an iterator over a snapshot of the queue's elements, from front
+// to back. The snapshot is taken when Iterator is called, so elements pushed or
+// removed afterwards do not affect the iteration.
+func (q *ConcurrentQueue[T]) Iterator() iter.Seq[T] {
+	q.lock.RLock()
+	snapshot := make([]T, q.size)
+	for i := range q.size {
+		snapshot[i] = q.data[(q.headIdx+i)%len(q.data)]
+	}
+	q.lock.RUnlock()
+
+	return func(yield func(T) bool) {
+		for _, elem := range snapshot {
+			if !yield(elem) {
+				return
+			}
+		}
+	}
+}
+
+// Filter returns the elements for which predicate returns true, in front to
+// back order. It performs a linear scan over the elements.
+func (q *ConcurrentQueue[T]) Filter(predicate func(T) bool) []T {
+	q.lock.RLock()
+	defer q.lock.RUnlock()
+
+	var matches []T
+	for i := 0; i < q.size; i++ {
+		elem := q.data[(q.headIdx+i)%len(q.data)]
+		if predicate(elem) {
+			matches = append(matches, elem)
+		}
+	}
+
+	return matches
+}
+
+// Delete removes all elements for which shouldDelete returns true, preserving
+// the order of the remaining elements. It performs a linear scan over the
+// elements.
+func (q *ConcurrentQueue[T]) Delete(shouldDelete func(T) bool) {
+	q.lock.Lock()
+	defer q.lock.Unlock()
+
+	if q.size == 0 {
+		return
+	}
+
+	kept := make([]T, 0, q.size)
+	for i := 0; i < q.size; i++ {
+		elem := q.data[(q.headIdx+i)%len(q.data)]
+		if !shouldDelete(elem) {
+			kept = append(kept, elem)
+		}
+	}
+
+	if len(kept) == 0 {
+		q.initialize()
+		return
+	}
+
+	q.data = kept
+	q.headIdx = 0
+	q.size = len(kept)
 }
 
 // Clear removes all elements from the queue and releases its storage.

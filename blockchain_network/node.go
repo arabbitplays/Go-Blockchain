@@ -182,7 +182,7 @@ func (node *Node) sendCommand(address string, request *network.Request) {
 			node.removePeerNode(address)
 			return
 		}
-		log.Printf("Error sending %s to %s: %w", request.Command, address, err)
+		log.Printf("Error sending %s to %s: %v", request.Command, address, err)
 	}
 }
 

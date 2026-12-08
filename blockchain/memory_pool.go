@@ -1,8 +1,10 @@
 package blockchain
 
 import (
+	"bytes"
 	"encoding/hex"
 	"fmt"
+	"log"
 
 	"example.com/blockchainApp/sync"
 )
@@ -10,7 +12,7 @@ import (
 type MemoryPool struct {
 	bc           *Blockchain
 	utxoSet      *utxoSet
-	transactions sync.ConcurrentMap[string, *Transaction]
+	transactions sync.ConcurrentQueue[*Transaction]
 }
 
 func NewMemoryPool(bc *Blockchain, utxoSet *utxoSet) *MemoryPool {
@@ -18,23 +20,34 @@ func NewMemoryPool(bc *Blockchain, utxoSet *utxoSet) *MemoryPool {
 }
 
 func (memPool *MemoryPool) Contains(txID []byte) bool {
-	return memPool.transactions.Contains(hex.EncodeToString(txID))
+	tx, _ := memPool.Get(txID)
+	return tx != nil
 }
 
 func (memPool *MemoryPool) Get(txID []byte) (*Transaction, error) {
-	if memPool.Contains(txID) == false {
+	filteredTx := memPool.transactions.Filter(func(x *Transaction) bool {
+		return bytes.Equal(txID, x.ID)
+	})
+
+	if len(filteredTx) > 1 {
+		log.Panic("Deduplication of memory pool failed")
+	}
+	if len(filteredTx) == 0 {
 		return nil, fmt.Errorf("Transaction %s not found in memory pool", hex.EncodeToString(txID))
 	}
-	return memPool.transactions.Get(hex.EncodeToString(txID)), nil
+	return filteredTx[0], nil
 }
 
 func (memPool *MemoryPool) Add(tx *Transaction) {
-	txID := hex.EncodeToString(tx.ID)
-	memPool.transactions.Set(txID, tx)
+	memPool.transactions.PushUnique(tx, func(a, b *Transaction) bool {
+		return bytes.Equal(a.ID, b.ID)
+	})
 }
 
 func (memPool *MemoryPool) Remove(txID []byte) {
-	memPool.transactions.Delete(hex.EncodeToString(txID))
+	memPool.transactions.Delete(func(x *Transaction) bool {
+		return bytes.Equal(txID, x.ID)
+	})
 }
 
 func (memPool *MemoryPool) GetValidTransactionsForBlock() []*Transaction {
@@ -44,7 +57,7 @@ func (memPool *MemoryPool) GetValidTransactionsForBlock() []*Transaction {
 	spentOutputs := make(map[string]struct{})
 
 Transactions:
-	for _, tx := range memPool.transactions.Values() {
+	for tx := range memPool.transactions.Iterator() {
 		spentOutputsOfTx := make(map[string]struct{})
 		for _, in := range tx.Inputs {
 			key, err := encodeUTXOKey(in.TxID, in.Vout)
@@ -81,18 +94,7 @@ Transactions:
 }
 
 func (memPool *MemoryPool) removeInvalidTransactions() {
-	iter := memPool.transactions.Iterator()
-
-	for {
-		txID, tx, ok := iter.Next()
-		if ok == false {
-			break
-		}
-
-		if IsCoinbaseTX(tx) ||
-			memPool.bc.VerifyTransaction(tx) == false {
-
-			memPool.transactions.Delete(txID)
-		}
-	}
+	memPool.transactions.Delete(func(tx *Transaction) bool {
+		return IsCoinbaseTX(tx) || !memPool.bc.VerifyTransaction(tx)
+	})
 }
