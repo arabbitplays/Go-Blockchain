@@ -41,6 +41,7 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 
 	// check if the block is already known
 	if _, err = node.ledger.Blockchain.GetBlock(block.Hash); err == nil {
+		node.blockTransitWorker.Confirm(block.Hash)
 		return nil
 	}
 
@@ -51,6 +52,7 @@ func (node *Node) HandleBlockCommand(data []byte) error {
 		if err != nil {
 			return err
 		}
+		node.blockTransitWorker.Confirm(block.Hash)
 		node.BroadcastBlock(block, []string{})
 	}
 

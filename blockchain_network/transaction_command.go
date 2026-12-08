@@ -45,6 +45,8 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 		return fmt.Errorf("Invalid transaction %s", hex.EncodeToString(transaction.ID))
 	}
 
+	node.transactionTransitWorker.Confirm(transaction.ID)
+
 	if node.ledger.MemoryPool.Contains(transaction.ID) == false {
 		node.ledger.MemoryPool.Add(transaction)
 		node.BroadcastTransaction(transaction, []string{payload.AddrFrom})

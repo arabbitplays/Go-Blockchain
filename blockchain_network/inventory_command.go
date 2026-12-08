@@ -38,10 +38,10 @@ func (node *Node) HandleInventoryCommand(data []byte) error {
 
 	if payload.ItemType == itemTypeBlock {
 		unknownBlocks := filterOutKnownBlocks(node.ledger.Blockchain, payload.Items)
-		node.transitWorker.AddBlocks(payload.AddrFrom, unknownBlocks)
+		node.blockTransitWorker.Add(payload.AddrFrom, unknownBlocks)
 	} else if payload.ItemType == itemTypeTransaction {
 		unknownTransactions := filterOutKnownTransactions(node.ledger.MemoryPool, payload.Items)
-		node.transitWorker.AddTransactions(payload.AddrFrom, unknownTransactions)
+		node.transactionTransitWorker.Add(payload.AddrFrom, unknownTransactions)
 	}
 
 	return nil

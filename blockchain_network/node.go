@@ -30,8 +30,9 @@ type Node struct {
 
 	ledger *blockchain.Ledger
 
-	transitWorker *TransitWorker
-	miningWorker  *MiningWorker
+	blockTransitWorker       *TransitWorker
+	transactionTransitWorker *TransitWorker
+	miningWorker             *MiningWorker
 }
 
 func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
@@ -53,8 +54,8 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 	}
 	node.KnownNodes.Append("localhost:3000")
 
-	transitWorker := NewTransitWorker(3, node.SendGetDataCommand)
-	node.transitWorker = transitWorker
+	node.blockTransitWorker = NewTransitWorker(3, itemTypeBlock, node.SendGetDataCommand)
+	node.transactionTransitWorker = NewTransitWorker(3, itemTypeTransaction, node.SendGetDataCommand)
 
 	if miningAddress != "" {
 		miningWorker := NewMiningWorker(3, miningAddress, node.ledger, node.BroadcastBlock)
@@ -124,7 +125,8 @@ func (node *Node) Run() {
 	node.server.Start()
 	defer node.Close()
 
-	go node.transitWorker.Run()
+	go node.blockTransitWorker.Run()
+	go node.transactionTransitWorker.Run()
 	if node.miningWorker != nil {
 		go node.miningWorker.Run()
 	}

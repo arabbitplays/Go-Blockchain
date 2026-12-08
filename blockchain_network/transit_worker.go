@@ -1,68 +1,37 @@
 package blockchain_network
 
-import (
-	"time"
-
-	"example.com/blockchainApp/sync"
-)
-
-type GetDataCommand func(string, int, []byte)
-
-type ItemInTransit struct {
-	address string
-	hash    []byte
-}
+import "time"
 
 type TransitWorker struct {
-	delay                 time.Duration
-	blocksInTransit       sync.ConcurrentQueue[ItemInTransit]
-	transactionsInTransit sync.ConcurrentQueue[ItemInTransit]
-	getDataCommand        GetDataCommand
+	delay     time.Duration
+	itemType  int
+	container *TransitContainer
 }
 
-func NewTransitWorker(secondsDelay int, getDataCommand GetDataCommand) *TransitWorker {
-	worker := TransitWorker{
-		delay:          time.Duration(secondsDelay) * time.Second,
-		getDataCommand: getDataCommand,
-	}
-	return &worker
-}
-
-func (worker *TransitWorker) AddBlocks(address string, items [][]byte) {
-	for _, hash := range items {
-		worker.blocksInTransit.Push(ItemInTransit{address, hash})
+func NewTransitWorker(secondsDelay int, itemType int, getDataCommand GetDataCommand) *TransitWorker {
+	return &TransitWorker{
+		delay:     time.Duration(secondsDelay) * time.Second,
+		itemType:  itemType,
+		container: NewTransitContainer(getDataCommand),
 	}
 }
 
-func (worker *TransitWorker) AddTransactions(address string, items [][]byte) {
-	for _, hash := range items {
-		worker.transactionsInTransit.Push(ItemInTransit{address, hash})
+// Add queues items announced by address, skipping ones already known.
+func (worker *TransitWorker) Add(address string, items [][]byte) {
+	for _, item := range items {
+		worker.container.Add(address, item)
 	}
+}
+
+// Confirm marks an item as received so it is no longer requested.
+func (worker *TransitWorker) Confirm(itemHash []byte) {
+	worker.container.ConfirmReceive(itemHash)
 }
 
 func (worker *TransitWorker) Run() {
 	for {
-		worker.requestNextBlock()
-		worker.requestNextTransaction()
+		worker.container.ReinsertExpiredItems()
+		worker.container.RequestNext(worker.itemType)
 		time.Sleep(worker.delay)
 	}
-}
-
-func (worker *TransitWorker) requestNextBlock() {
-	item, ok := worker.blocksInTransit.Pop()
-	if ok == false {
-		return
-	}
-
-	// TODO load data from different workers
-	worker.getDataCommand(item.address, itemTypeBlock, item.hash)
-}
-
-func (worker *TransitWorker) requestNextTransaction() {
-	item, ok := worker.transactionsInTransit.Pop()
-	if ok == false {
-		return
-	}
-
-	worker.getDataCommand(item.address, itemTypeTransaction, item.hash)
 }
