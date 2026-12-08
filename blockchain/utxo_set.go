@@ -19,6 +19,11 @@ func NewUTXOSet(bc *Blockchain) *utxoSet {
 }
 
 func (u utxoSet) Reindex() error {
+	// Rebuild the chainstate from a consistent tip and do not let block
+	// acceptance change the chain while it runs.
+	u.blockchain.acceptLock.Lock()
+	defer u.blockchain.acceptLock.Unlock()
+
 	db := u.blockchain.db
 	bucketName := []byte(utxoBucket)
 

@@ -35,41 +35,17 @@ func (bc *Blockchain) GetBlock(hash []byte) (*Block, error) {
 }
 
 func (bc *Blockchain) GetLastBlock() (*Block, error) {
-	var lastBlock *Block
-
-	err := bc.db.View(func(tx *bolt.Tx) error {
-		b := tx.Bucket([]byte(blocksBucket))
-		if b == nil {
-			return fmt.Errorf("bucket %q not found", blocksBucket)
-		}
-
-		lastHash := b.Get([]byte("l"))
-		if len(lastHash) == 0 {
-			return errors.New("last block hash not found")
-		}
-
-		blockData := b.Get(lastHash)
-		if len(blockData) == 0 {
-			return fmt.Errorf("block %x not found", lastHash)
-		}
-
-		var err error
-		lastBlock, err = util.GobDecode[Block](blockData)
-		return err
-	})
-	if err != nil {
-		return nil, err
+	lastHash, _ := bc.Tip()
+	if len(lastHash) == 0 {
+		return nil, errors.New("last block hash not found")
 	}
 
-	return lastBlock, nil
+	return bc.GetBlock(lastHash)
 }
 
 func (bc *Blockchain) GetHeight() int {
-	lastBlock, err := bc.GetLastBlock()
-	if err != nil {
-		return 0
-	}
-	return lastBlock.Height
+	_, height := bc.Tip()
+	return height
 }
 
 func (bc *Blockchain) GetBlockHashes() [][]byte {

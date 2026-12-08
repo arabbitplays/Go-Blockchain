@@ -6,7 +6,10 @@ import (
 )
 
 func (bc *Blockchain) VerifyNextBlock(block *Block) bool {
+	return bc.verifyNextBlock(block)
+}
 
+func (bc *Blockchain) verifyNextBlock(block *Block) bool {
 	prevBlock, err := bc.GetBlock(block.PrevBlockHash)
 	if err != nil || prevBlock.Height+1 != block.Height {
 		return false
@@ -14,8 +17,8 @@ func (bc *Blockchain) VerifyNextBlock(block *Block) bool {
 
 	// TODO remove this once proper sidechain checking is implemented
 	// validation of transactions uses UTXO and prevTX that are found starting from the current tip
-	lastBlock, err := bc.GetLastBlock()
-	if err != nil || bytes.Equal(lastBlock.Hash, prevBlock.Hash) == false {
+	tipHash, _ := bc.Tip()
+	if bytes.Equal(tipHash, prevBlock.Hash) == false {
 		return false
 	}
 

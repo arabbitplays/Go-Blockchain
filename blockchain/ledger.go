@@ -18,11 +18,16 @@ func NewLedger(bc *Blockchain) *Ledger {
 }
 
 func (ledger *Ledger) AcceptBlock(block *Block) error {
+	blockchain := ledger.Blockchain
+
+	blockchain.acceptLock.Lock()
+	defer blockchain.acceptLock.Unlock()
+
 	var newTip bool
 	var err error
 
-	err = ledger.Blockchain.db.Update(func(tx *bolt.Tx) error {
-		newTip, err = ledger.Blockchain.putBlock(tx, block)
+	err = blockchain.db.Update(func(tx *bolt.Tx) error {
+		newTip, err = blockchain.putBlock(tx, block)
 		if err != nil {
 			return err
 		}
@@ -41,8 +46,7 @@ func (ledger *Ledger) AcceptBlock(block *Block) error {
 	}
 
 	if newTip {
-		ledger.Blockchain.tip = append([]byte(nil), block.Hash...)
-		ledger.Blockchain.tipHeight = block.Height
+		blockchain.storeTip(block.Hash, block.Height)
 
 		// TODO make this part of mem pool
 		for _, tx := range block.Transactions {

@@ -9,17 +9,24 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
 )
 
+type tipState struct {
+	hash   []byte
+	height int
+}
+
 type Blockchain struct {
-	tip       []byte
-	tipHeight int
-	db        *bolt.DB
-	options   Options
+	tip        atomic.Pointer[tipState]
+	acceptLock sync.Mutex
+	db         *bolt.DB
+	options    Options
 }
 
 var (
@@ -42,6 +49,25 @@ func DBFilePath(dataDir string, nodeID string) string {
 
 func GenesisDBFilePath(dataDir string) string {
 	return filepath.Join(dataDir, GenesisDBFile)
+}
+
+// Tip returns a consistent snapshot of the current chain tip. The returned
+// hash is a copy and may be modified by the caller.
+func (bc *Blockchain) Tip() (hash []byte, height int) {
+	tip := bc.tip.Load()
+	if tip == nil {
+		return nil, 0
+	}
+	return append([]byte(nil), tip.hash...), tip.height
+}
+
+// storeTip publishes a new tip. The hash is copied so the snapshot is
+// immutable once visible to readers.
+func (bc *Blockchain) storeTip(hash []byte, height int) {
+	bc.tip.Store(&tipState{
+		hash:   append([]byte(nil), hash...),
+		height: height,
+	})
 }
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
@@ -70,7 +96,7 @@ func (bc *Blockchain) putBlock(tx *bolt.Tx, newBlock *Block) (bool, error) {
 		return false, err
 	}
 
-	if newBlock.Height > bc.tipHeight {
+	if tip := bc.tip.Load(); tip == nil || newBlock.Height > tip.height {
 		err = b.Put([]byte("l"), newBlock.Hash)
 		if err != nil {
 			return false, err
@@ -147,8 +173,7 @@ func Create(dataDir string, nodeID string, options Options) (*Blockchain, error)
 		return nil, err
 	}
 
-	bc.tip = tip
-	bc.tipHeight = genesis.Height
+	bc.storeTip(tip, genesis.Height)
 
 	utxoSet := NewUTXOSet(&bc)
 	if err = utxoSet.Reindex(); err != nil {
@@ -211,7 +236,8 @@ func Open(dataDir string, nodeID string) (*Blockchain, error) {
 		return nil, err
 	}
 
-	bc := Blockchain{tip: tip, tipHeight: tipHeight, db: db, options: opt}
+	bc := Blockchain{db: db, options: opt}
+	bc.storeTip(tip, tipHeight)
 
 	return &bc, nil
 }

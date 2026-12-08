@@ -45,7 +45,8 @@ func newTestBlockchainAt(t *testing.T, dbPath string) (*Blockchain, *Block) {
 		t.Fatalf("seed test database: %v", err)
 	}
 
-	bc := &Blockchain{tip: genesis.Hash, tipHeight: genesis.Height, db: db}
+	bc := &Blockchain{db: db}
+	bc.storeTip(genesis.Hash, genesis.Height)
 	t.Cleanup(func() { bc.Close() })
 
 	return bc, genesis
@@ -68,11 +69,12 @@ func testBlock(parent *Block, height int, hash string) *Block {
 func assertTip(t *testing.T, bc *Blockchain, want *Block) {
 	t.Helper()
 
-	if string(bc.tip) != string(want.Hash) {
-		t.Errorf("in-memory tip = %q, want %q", bc.tip, want.Hash)
+	tipHash, tipHeight := bc.Tip()
+	if string(tipHash) != string(want.Hash) {
+		t.Errorf("in-memory tip = %q, want %q", tipHash, want.Hash)
 	}
-	if bc.tipHeight != want.Height {
-		t.Errorf("in-memory tipHeight = %d, want %d", bc.tipHeight, want.Height)
+	if tipHeight != want.Height {
+		t.Errorf("in-memory tipHeight = %d, want %d", tipHeight, want.Height)
 	}
 
 	last, err := bc.GetLastBlock()
