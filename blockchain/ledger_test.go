@@ -69,7 +69,7 @@ func testBlock(parent *Block, height int, hash string) *Block {
 func assertTip(t *testing.T, bc *Blockchain, want *Block) {
 	t.Helper()
 
-	tipHash, tipHeight := bc.Tip()
+	tipHash, tipHeight := bc.tip()
 	if string(tipHash) != string(want.Hash) {
 		t.Errorf("in-memory tip = %q, want %q", tipHash, want.Hash)
 	}

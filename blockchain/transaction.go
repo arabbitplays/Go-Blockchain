@@ -102,9 +102,9 @@ func NewUTXOTransaction(from *Wallet, to string, amount int, bc *Blockchain) (*T
 	var inputs []TXInput
 	var outputs []TXOutput
 
-	utxoSet := NewUTXOSet(bc)
+	utxoSet := newUTXOSet(bc)
 	publicKeyHash := GetPubKeyHashFromAddress(from.GetAddress())
-	acc, spendableOutputs, _ := utxoSet.FindSpendableOutputs(publicKeyHash, amount)
+	acc, spendableOutputs, _ := utxoSet.findSpendableOutputs(publicKeyHash, amount)
 
 	if acc < amount {
 		msg := fmt.Sprintf("Balance %d of account '%s' is not enough to create transaction with amount %d", acc, from, amount)
@@ -130,7 +130,7 @@ func NewUTXOTransaction(from *Wallet, to string, amount int, bc *Blockchain) (*T
 	}
 
 	tx := Transaction{nil, inputs, outputs}
-	bc.SignTransaction(from.PrivateKey, &tx)
+	bc.signTransaction(from.PrivateKey, &tx)
 	tx.ID = tx.hash()
 
 	return &tx, nil

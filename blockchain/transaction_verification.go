@@ -18,7 +18,7 @@ func (bc *Blockchain) VerifyTransaction(tx *Transaction) bool {
 		return true
 	}
 
-	utxoSet := NewUTXOSet(bc)
+	utxoSet := newUTXOSet(bc)
 	return verifyTransactionInputsAreUTXO(tx, utxoSet)
 }
 
@@ -100,7 +100,7 @@ func (tx *Transaction) verifySignature(prevTXs map[string]Transaction) bool {
 // checks, that all the inputs of a tx are in the utxo set
 func verifyTransactionInputsAreUTXO(tx *Transaction, utxoSet *utxoSet) bool {
 	for _, in := range tx.Inputs {
-		if utxoSet.Contains(in.TxID, in.Vout) == false {
+		if utxoSet.contains(in.TxID, in.Vout) == false {
 			return false
 		}
 	}

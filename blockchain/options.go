@@ -17,7 +17,7 @@ type Options struct {
 const optionsBucket = "options"
 const blockchainOptionsKey = "bc"
 
-func NewOptions() Options {
+func NewDefaultOptions() Options {
 	options := Options{
 		GenesisAddress:          "154DM8ef4YhkRndvSkZkhQP3MuWTodpv95",
 		POWDifficulty:           20,
@@ -27,7 +27,7 @@ func NewOptions() Options {
 	return options
 }
 
-func (opt Options) Store(db *bolt.DB) error {
+func (opt Options) store(db *bolt.DB) error {
 	return db.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(optionsBucket))
 		var err error
@@ -46,7 +46,7 @@ func (opt Options) Store(db *bolt.DB) error {
 	})
 }
 
-func LoadOptions(db *bolt.DB) (Options, error) {
+func loadOptions(db *bolt.DB) (Options, error) {
 	var opt Options
 
 	err := db.View(func(tx *bolt.Tx) error {

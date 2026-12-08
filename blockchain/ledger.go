@@ -11,8 +11,8 @@ type Ledger struct {
 }
 
 func NewLedger(bc *Blockchain) *Ledger {
-	utxoSet := NewUTXOSet(bc)
-	memPool := NewMemoryPool(bc, utxoSet)
+	utxoSet := newUTXOSet(bc)
+	memPool := newMemoryPool(bc, utxoSet)
 	ledger := Ledger{bc, utxoSet, memPool}
 	return &ledger
 }
@@ -58,9 +58,9 @@ func (ledger *Ledger) AcceptBlock(block *Block) error {
 }
 
 func (ledger *Ledger) ReindexUTXO() error {
-	return ledger.utxoSet.Reindex()
+	return ledger.utxoSet.reindex()
 }
 
 func (ledger *Ledger) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
-	return ledger.utxoSet.FindUnspentOutputs(publicKeyHash)
+	return ledger.utxoSet.findUnspentOutputs(publicKeyHash)
 }

@@ -31,6 +31,7 @@ func (cli *CLI) printUsage() {
 	fmt.Println("  -node [full | miner]     Node type (default: full)")
 	fmt.Println("  -api  [cli | rest]       Interface to expose (default: cli)")
 	fmt.Println("  -restPort PORT           REST API port when -api rest is set (default: 8080)")
+	fmt.Println("  -seedNode ADDRESS        Initial peer discovery address (default: localhost:3000)")
 	fmt.Println("  -miningAddress ADDRESS   Required when -node miner is set")
 }
 
@@ -40,6 +41,7 @@ func (cli *CLI) Dispatch(args []string) {
 	node := flags.String("node", nodeFull, "Node type: full or miner")
 	api := flags.String("api", apiCLI, "Interface: cli or rest")
 	restPort := flags.Int("restPort", 8080, "REST API port")
+	seedNode := flags.String("seedNode", blockchain_network.DefaultPrimaryNode, "Initial peer discovery address")
 	miningAddress := flags.String("miningAddress", "", "Address that receives mining rewards (required for -node miner)")
 
 	if err := flags.Parse(args); err != nil {
@@ -77,15 +79,15 @@ func (cli *CLI) Dispatch(args []string) {
 		return
 	}
 
-	cli.run(*node, *api, *miningAddress, *nodeID, *restPort)
+	cli.run(*node, *api, *miningAddress, *nodeID, *restPort, *seedNode)
 }
 
-func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int) {
+func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int, seedNode string) {
 	var node *blockchain_network.Node
 	if nodeType == nodeFull {
-		node = blockchain_network.NewNode(dataDir, nodeID, "")
+		node = blockchain_network.NewNodeWithPrimary(dataDir, nodeID, "", seedNode)
 	} else if nodeType == nodeMiner {
-		node = blockchain_network.NewNode(dataDir, nodeID, miningAddress)
+		node = blockchain_network.NewNodeWithPrimary(dataDir, nodeID, miningAddress, seedNode)
 	}
 
 	go node.Run()

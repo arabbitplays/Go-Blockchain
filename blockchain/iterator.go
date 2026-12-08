@@ -13,7 +13,7 @@ type Iterator struct {
 }
 
 func (bc *Blockchain) Iterator() *Iterator {
-	tipHash, _ := bc.Tip()
+	tipHash, _ := bc.tip()
 	return &Iterator{tipHash, bc.db}
 }
 

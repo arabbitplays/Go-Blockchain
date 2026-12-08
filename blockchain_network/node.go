@@ -11,7 +11,6 @@ import (
 	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/network"
 	"example.com/blockchainApp/sync"
-	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
 )
 
@@ -20,7 +19,10 @@ const (
 	NodeTypeMiner = "miner"
 )
 
-const connectionTimeout = 10 * time.Second
+const (
+	connectionTimeout  = 10 * time.Second
+	DefaultPrimaryNode = "localhost:3000"
+)
 
 type Node struct {
 	nodeID        string
@@ -36,6 +38,13 @@ type Node struct {
 }
 
 func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
+	return NewNodeWithPrimary(dataDir, nodeID, miningAddress, DefaultPrimaryNode)
+}
+
+// NewNodeWithPrimary creates a node that uses primaryNode as its initial peer
+// discovery seed. This keeps the default network layout stable while allowing
+// tests to run an isolated cluster on different ports.
+func NewNodeWithPrimary(dataDir string, nodeID string, miningAddress string, primaryNode string) *Node {
 	if miningAddress != "" && !blockchain.ValidateAddress(miningAddress) {
 		log.Panicf("Invalid mining address %q", miningAddress)
 	}
@@ -52,7 +61,10 @@ func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
 		miningAddress: miningAddress,
 		ledger:        ledger,
 	}
-	node.KnownNodes.Append("localhost:3000")
+	if primaryNode == "" {
+		primaryNode = DefaultPrimaryNode
+	}
+	node.KnownNodes.Append(primaryNode)
 
 	node.blockTransitWorker = NewTransitWorker(3, itemTypeBlock, node.SendGetDataCommand)
 	node.transactionTransitWorker = NewTransitWorker(3, itemTypeTransaction, node.SendGetDataCommand)
@@ -106,14 +118,10 @@ func OpenOrCreateBlockchain(dataDir string, nodeID string) *blockchain.Blockchai
 		blockchain.Destroy(dataDir, nodeID)
 	}
 
-	opt := blockchain.NewOptions()
+	opt := blockchain.NewDefaultOptions()
 	bc, err = blockchain.Create(dataDir, nodeID, opt)
 	if err == nil {
-		if _, copyErr := util.CopyFile(blockchain.DBFilePath(dataDir, nodeID), blockchain.GenesisDBFilePath(dataDir)); copyErr != nil {
-			log.Printf("Failed to create genesis DB: %v", copyErr)
-		} else {
-			log.Println("Created a genesis DB")
-		}
+		bc.StoreAsGenesisDB(dataDir, nodeID)
 		log.Printf("Created a new blockchain for node ID %s\n", nodeID)
 		return bc
 	}

@@ -15,7 +15,7 @@ type MemoryPool struct {
 	transactions sync.ConcurrentQueue[*Transaction]
 }
 
-func NewMemoryPool(bc *Blockchain, utxoSet *utxoSet) *MemoryPool {
+func newMemoryPool(bc *Blockchain, utxoSet *utxoSet) *MemoryPool {
 	return &MemoryPool{bc: bc, utxoSet: utxoSet}
 }
 

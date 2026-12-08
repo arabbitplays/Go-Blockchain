@@ -1,6 +1,7 @@
 package blockchain
 
 import (
+	"bytes"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -35,7 +36,7 @@ func (bc *Blockchain) GetBlock(hash []byte) (*Block, error) {
 }
 
 func (bc *Blockchain) GetLastBlock() (*Block, error) {
-	lastHash, _ := bc.Tip()
+	lastHash, _ := bc.tip()
 	if len(lastHash) == 0 {
 		return nil, errors.New("last block hash not found")
 	}
@@ -44,7 +45,7 @@ func (bc *Blockchain) GetLastBlock() (*Block, error) {
 }
 
 func (bc *Blockchain) GetHeight() int {
-	_, height := bc.Tip()
+	_, height := bc.tip()
 	return height
 }
 
@@ -64,7 +65,7 @@ func (bc *Blockchain) GetBlockHashes() [][]byte {
 	return hashes
 }
 
-func (bc *Blockchain) FindUTXO() []utxo {
+func (bc *Blockchain) findUTXO() []utxo {
 	iter := bc.Iterator()
 
 	var utxos []utxo
@@ -104,4 +105,39 @@ func (bc *Blockchain) FindUTXO() []utxo {
 	}
 
 	return utxos
+}
+
+func (bc *Blockchain) findReferencedTransactions(tx *Transaction) map[string]Transaction {
+	prevTXs := make(map[string]Transaction)
+
+	for _, in := range tx.Inputs {
+		refTX, err := bc.findTransaction(in.TxID)
+		if err != nil {
+			// leave it out, consumers must decide, how to handle missing transactions
+			continue
+		}
+		prevTXs[hex.EncodeToString(refTX.ID)] = refTX
+	}
+
+	return prevTXs
+}
+
+func (bc *Blockchain) findTransaction(ID []byte) (Transaction, error) {
+	iter := bc.Iterator()
+
+	for {
+		block := iter.Next()
+
+		for _, tx := range block.Transactions {
+			if bytes.Equal(tx.ID, ID) {
+				return *tx, nil
+			}
+		}
+
+		if len(block.PrevBlockHash) == 0 {
+			break
+		}
+	}
+
+	return Transaction{}, errors.New("Transaction is not found")
 }

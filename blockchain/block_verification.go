@@ -17,7 +17,7 @@ func (bc *Blockchain) verifyNextBlock(block *Block) bool {
 
 	// TODO remove this once proper sidechain checking is implemented
 	// validation of transactions uses UTXO and prevTX that are found starting from the current tip
-	tipHash, _ := bc.Tip()
+	tipHash, _ := bc.tip()
 	if bytes.Equal(tipHash, prevBlock.Hash) == false {
 		return false
 	}

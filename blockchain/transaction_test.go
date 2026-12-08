@@ -12,7 +12,7 @@ import (
 // transaction hash does not change.
 func TestTransactionHashStableAcrossGobRegistration(t *testing.T) {
 	wallet := NewWallet()
-	options := NewOptions()
+	options := NewDefaultOptions()
 	bc := &Blockchain{options: options}
 	tx := bc.NewCoinbaseTX(string(wallet.GetAddress()), "fixed coinbase data")
 	before := tx.hash()

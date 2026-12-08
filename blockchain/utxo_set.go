@@ -14,11 +14,11 @@ type utxoSet struct {
 
 const utxoBucket = "chainstate"
 
-func NewUTXOSet(bc *Blockchain) *utxoSet {
+func newUTXOSet(bc *Blockchain) *utxoSet {
 	return &utxoSet{bc}
 }
 
-func (u utxoSet) Reindex() error {
+func (u utxoSet) reindex() error {
 	// Rebuild the chainstate from a consistent tip and do not let block
 	// acceptance change the chain while it runs.
 	u.blockchain.acceptLock.Lock()
@@ -27,7 +27,7 @@ func (u utxoSet) Reindex() error {
 	db := u.blockchain.db
 	bucketName := []byte(utxoBucket)
 
-	utxos := u.blockchain.FindUTXO()
+	utxos := u.blockchain.findUTXO()
 
 	err := db.Update(func(tx *bolt.Tx) error {
 		if err := tx.DeleteBucket(bucketName); err != nil && err != bolt.ErrBucketNotFound {
@@ -95,7 +95,7 @@ func (u utxoSet) update(dbTX *bolt.Tx, block *Block) error {
 	return nil
 }
 
-func (u utxoSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, map[string][]int, error) {
+func (u utxoSet) findSpendableOutputs(publicKeyHash []byte, amount int) (int, map[string][]int, error) {
 	unspentOutputs := make(map[string][]int)
 	accumulatedValue := 0
 
@@ -131,7 +131,7 @@ func (u utxoSet) FindSpendableOutputs(publicKeyHash []byte, amount int) (int, ma
 	return accumulatedValue, unspentOutputs, err
 }
 
-func (u utxoSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
+func (u utxoSet) findUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
 	var unspentOutputs []TXOutput
 
 	db := u.blockchain.db
@@ -160,7 +160,7 @@ func (u utxoSet) FindUnspentOutputs(publicKeyHash []byte) ([]TXOutput, error) {
 	return unspentOutputs, err
 }
 
-func (u utxoSet) Contains(txID []byte, outIdx int) bool {
+func (u utxoSet) contains(txID []byte, outIdx int) bool {
 	db := u.blockchain.db
 	var found bool
 
