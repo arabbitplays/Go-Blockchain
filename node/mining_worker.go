@@ -11,14 +11,14 @@ type BlockBroadcastCommand func(*blockchain.Block, []string)
 
 type MiningWorker struct {
 	delay         time.Duration
-	miningAddress string
+	miningAddress blockchain.BlockchainAddress
 
 	ledger *blockchain.Ledger
 
 	blockBroadcastCommand BlockBroadcastCommand
 }
 
-func NewMiningWorker(secondsDelay int, miningAddress string, ledger *blockchain.Ledger, broadcastCmd BlockBroadcastCommand) *MiningWorker {
+func NewMiningWorker(secondsDelay int, miningAddress blockchain.BlockchainAddress, ledger *blockchain.Ledger, broadcastCmd BlockBroadcastCommand) *MiningWorker {
 	worker := MiningWorker{
 		delay:                 time.Duration(secondsDelay) * time.Second,
 		miningAddress:         miningAddress,

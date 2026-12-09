@@ -7,6 +7,8 @@ import (
 	"log"
 	"os"
 	"strings"
+
+	"example.com/blockchainApp/blockchain"
 )
 
 type CLI struct {
@@ -164,26 +166,26 @@ func (cli *CLI) Dispatch(args []string) {
 }
 
 func (cli *CLI) getBalance(address string) {
-	balance, err := cli.services.Blockchain.Balance(address)
+	balance, err := cli.services.Blockchain.Balance(string(address))
 	if err != nil {
 		log.Printf("getbalance: %v", err)
 		return
 	}
 
-	fmt.Printf("Balance of '%s': %d\n", address, balance)
+	fmt.Printf("Balance of %q: %d\n", string(address), balance)
 }
 
 func (cli *CLI) getAllBalances() {
 	addresses := cli.services.Wallets.List()
 
 	for _, address := range addresses {
-		balance, err := cli.services.Blockchain.Balance(address)
+		balance, err := cli.services.Blockchain.Balance(string(address))
 		if err != nil {
-			fmt.Printf("Could not get balance of '%s': %v\n", address, err)
+			fmt.Printf("Could not get balance of %q: %v\n", address, err)
 			continue
 		}
 
-		fmt.Printf("Balance of '%s': %d\n", address, balance)
+		fmt.Printf("Balance of %q: %d\n", string(address), balance)
 	}
 }
 
@@ -197,7 +199,7 @@ func (cli *CLI) createWallet() {
 }
 
 func (cli *CLI) addAlias(name string, address string) {
-	if err := cli.services.Addresses.Set(name, address); err != nil {
+	if err := cli.services.Addresses.Set(name, blockchain.BlockchainAddress(address)); err != nil {
 		log.Printf("alias: %v", err)
 		return
 	}

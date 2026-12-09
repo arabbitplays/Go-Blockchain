@@ -43,13 +43,13 @@ func newBlockchainService(dataDir string, nodeID string, node *node.Node, addres
 }
 
 func (service *BlockchainService) Balance(address string) (int, error) {
-	address = service.addresses.Resolve(address)
+	resolved := service.addresses.Resolve(address)
 
-	if !blockchain.ValidateAddress(address) {
-		return 0, fmt.Errorf("address %q is not valid", address)
+	if !resolved.Validate() {
+		return 0, fmt.Errorf("address %q is not valid", resolved)
 	}
 
-	publicKeyHash := blockchain.GetPubKeyHashFromAddress([]byte(address))
+	publicKeyHash := resolved.GetPublicKeyHash()
 	unspentOutputs, err := service.ledger.FindUnspentOutputs(publicKeyHash)
 	if err != nil {
 		return 0, err
@@ -97,18 +97,18 @@ func (service *BlockchainService) Send(from string, to string, amount int) error
 		return fmt.Errorf("send requires a running node")
 	}
 
-	from = service.addresses.Resolve(from)
-	to = service.addresses.Resolve(to)
+	fromAddress := service.addresses.Resolve(from)
+	toAddress := service.addresses.Resolve(to)
 
 	wallet, err := service.wallets.get(from)
 	if err != nil {
 		if errors.Is(err, ErrWalletNotFound) {
-			return fmt.Errorf("address %q is not a wallet on this node", from)
+			return fmt.Errorf("address %q is not a wallet on this node", fromAddress)
 		}
 		return fmt.Errorf("fetching wallet: %v", err)
 	}
 
-	tx, err := blockchain.NewUTXOTransaction(wallet, to, amount, service.ledger.Blockchain)
+	tx, err := blockchain.NewUTXOTransaction(wallet, toAddress, amount, service.ledger.Blockchain)
 	if err != nil {
 		return err
 	}

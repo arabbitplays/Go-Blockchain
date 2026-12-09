@@ -69,15 +69,15 @@ func newKeyPair() (ecdsa.PrivateKey, []byte) {
 	return *private, pubKey
 }
 
-func GetPubKeyHashFromAddress(address []byte) []byte {
-	decoded := util.Base58Decode(address)
+func (address BlockchainAddress) GetPublicKeyHash() []byte {
+	decoded := util.Base58Decode([]byte(address))
 	if len(decoded) < 1+addressChecksumLen {
 		return nil
 	}
 	return decoded[1 : len(decoded)-addressChecksumLen]
 }
 
-func (w Wallet) GetAddress() []byte {
+func (w Wallet) GetAddress() BlockchainAddress {
 	pubKeyHash := HashPubKey(w.PublicKey)
 
 	versionedPayload := append([]byte{version}, pubKeyHash...)
@@ -86,10 +86,10 @@ func (w Wallet) GetAddress() []byte {
 	fullPayload := append(versionedPayload, checksum...)
 	address := util.Base58Encode(fullPayload)
 
-	return address
+	return BlockchainAddress(address)
 }
 
-func ValidateAddress(address string) bool {
+func (address BlockchainAddress) Validate() bool {
 	decoded := util.Base58Decode([]byte(address))
 	if len(decoded) < 1+addressChecksumLen {
 		return false

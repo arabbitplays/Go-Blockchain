@@ -6,19 +6,19 @@ import (
 	"example.com/blockchainApp/util"
 )
 
-func TestValidateAddressRejectsInvalidCharacters(t *testing.T) {
+func TestBlockchainAddressValidateRejectsInvalidCharacters(t *testing.T) {
 	wallet := NewWallet()
-	address := string(wallet.GetAddress())
+	address := wallet.GetAddress()
 
-	if !ValidateAddress(address) {
+	if !address.Validate() {
 		t.Fatalf("valid address %q was rejected", address)
 	}
 
-	invalid := address + "%"
-	if ValidateAddress(invalid) {
+	invalid := BlockchainAddress(string(address) + "%")
+	if invalid.Validate() {
 		t.Fatalf("address with invalid character %q was accepted", invalid)
 	}
-	if pkh := GetPubKeyHashFromAddress([]byte(invalid)); pkh != nil {
+	if pkh := invalid.GetPublicKeyHash(); pkh != nil {
 		t.Fatalf("invalid address produced a pubkey hash: %x", pkh)
 	}
 	if decoded := util.Base58Decode([]byte(invalid)); decoded != nil {

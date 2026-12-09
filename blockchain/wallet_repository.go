@@ -14,7 +14,7 @@ import (
 type WalletRepository struct {
 	dataDir string
 	nodeID  string
-	Wallets map[string]*Wallet
+	Wallets map[BlockchainAddress]*Wallet
 }
 
 const walletFile = "wallet_%s.dat"
@@ -24,15 +24,15 @@ func walletFilePath(dataDir, nodeID string) string {
 }
 
 func NewWalletRepository(dataDir, nodeID string) (*WalletRepository, error) {
-	repo := &WalletRepository{dataDir: dataDir, nodeID: nodeID, Wallets: make(map[string]*Wallet)}
+	repo := &WalletRepository{dataDir: dataDir, nodeID: nodeID, Wallets: make(map[BlockchainAddress]*Wallet)}
 	if err := repo.loadFromFile(); err != nil {
 		return nil, fmt.Errorf("load wallets: %w", err)
 	}
 	return repo, nil
 }
 
-func (repo *WalletRepository) GetAddresses() []string {
-	addresses := make([]string, 0, len(repo.Wallets))
+func (repo *WalletRepository) GetAddresses() []BlockchainAddress {
+	addresses := make([]BlockchainAddress, 0, len(repo.Wallets))
 	for address := range repo.Wallets {
 		addresses = append(addresses, address)
 	}
@@ -41,7 +41,7 @@ func (repo *WalletRepository) GetAddresses() []string {
 
 func (repo *WalletRepository) CreateNewWallet() (*Wallet, error) {
 	wallet := NewWallet()
-	address := string(wallet.GetAddress())
+	address := wallet.GetAddress()
 
 	repo.Wallets[address] = wallet
 	if err := repo.saveToFile(); err != nil {
@@ -51,7 +51,7 @@ func (repo *WalletRepository) CreateNewWallet() (*Wallet, error) {
 	return wallet, nil
 }
 
-func (repo *WalletRepository) GetWallet(address string) (*Wallet, bool) {
+func (repo *WalletRepository) GetWallet(address BlockchainAddress) (*Wallet, bool) {
 	wallet := repo.Wallets[address]
 	if wallet == nil {
 		return nil, false

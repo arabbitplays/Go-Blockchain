@@ -120,20 +120,15 @@ func (server *Server) handleConnection(conn net.Conn) {
 
 	command := bytesToCommand(cmdBytes)
 
-	registered := false
-	for handledCommand, handler := range server.handlers {
-		if handledCommand == command {
-			registered = true
-			log.Printf("[%s] received command %s", conn.RemoteAddr(), command)
-			err := handler(data)
-			if err != nil {
-				log.Printf("[%s] command %s failed: %v", conn.RemoteAddr(), command, err)
-			}
-		}
+	handler, ok := server.handlers[command]
+	if !ok {
+		log.Printf("[%s] no handler registered for command %q", conn.RemoteAddr(), command)
 	}
 
-	if !registered {
-		log.Printf("[%s] no handler registered for command %q", conn.RemoteAddr(), command)
+	log.Printf("[%s] received command %s", conn.RemoteAddr(), command)
+	err = handler(data)
+	if err != nil {
+		log.Printf("[%s] command %s failed: %v", conn.RemoteAddr(), command, err)
 	}
 }
 

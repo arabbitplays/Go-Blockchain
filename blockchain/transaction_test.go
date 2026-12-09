@@ -14,7 +14,7 @@ func TestTransactionHashStableAcrossGobRegistration(t *testing.T) {
 	wallet := NewWallet()
 	options := NewDefaultOptions()
 	bc := &Blockchain{options: options}
-	tx := bc.NewCoinbaseTX(string(wallet.GetAddress()), "fixed coinbase data")
+	tx := bc.NewCoinbaseTX(wallet.GetAddress(), "fixed coinbase data")
 	before := tx.hash()
 
 	var buffer bytes.Buffer

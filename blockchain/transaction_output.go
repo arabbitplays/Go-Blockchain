@@ -13,15 +13,15 @@ type TXOutputs struct {
 	Outputs []TXOutput
 }
 
-func NewTXOutput(value int, address string) *TXOutput {
+func NewTXOutput(value int, address BlockchainAddress) *TXOutput {
 	out := TXOutput{value, nil}
-	out.Lock([]byte(address))
+	out.Lock(address)
 
 	return &out
 }
 
-func (out *TXOutput) Lock(address []byte) {
-	pubKeyHash := GetPubKeyHashFromAddress(address)
+func (out *TXOutput) Lock(address BlockchainAddress) {
+	pubKeyHash := address.GetPublicKeyHash()
 	out.PubKeyHash = pubKeyHash
 }
 

@@ -30,14 +30,14 @@ func NewWalletService(dataDir, nodeID string, addressService *AddressService) (*
 	return &WalletService{walletRepo: repo, addressService: addressService}, nil
 }
 
-// List returns all addresses of stored wallets sorted by name.
-func (service *WalletService) List() []string {
+// List returns all addresses of stored wallets sorted by address.
+func (service *WalletService) List() []blockchain.BlockchainAddress {
 	service.mu.RLock()
 	addresses := service.walletRepo.GetAddresses()
 	service.mu.RUnlock()
 
 	sort.Slice(addresses, func(i, j int) bool {
-		return addresses[i] < addresses[j]
+		return string(addresses[i]) < string(addresses[j])
 	})
 
 	return addresses
@@ -57,11 +57,11 @@ func (service *WalletService) Has(address string) (bool, error) {
 }
 
 func (service *WalletService) get(address string) (*blockchain.Wallet, error) {
-	service.mu.RLock()
-	defer service.mu.RUnlock()
+	resolved := service.addressService.Resolve(address)
 
-	address = service.addressService.Resolve(address)
-	wallet, ok := service.walletRepo.GetWallet(address)
+	service.mu.RLock()
+	wallet, ok := service.walletRepo.GetWallet(resolved)
+	service.mu.RUnlock()
 	if !ok {
 		return nil, ErrWalletNotFound
 	}
@@ -79,5 +79,5 @@ func (service *WalletService) Create() (blockchain.BlockchainAddress, error) {
 		return "", err
 	}
 
-	return blockchain.BlockchainAddress(wallet.GetAddress()), nil
+	return wallet.GetAddress(), nil
 }

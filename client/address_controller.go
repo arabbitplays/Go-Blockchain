@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+
+	"example.com/blockchainApp/blockchain"
 )
 
 // AddressController exposes CRUD operations for the named address book.
@@ -103,13 +105,13 @@ func (controller *AddressController) deleteAlias(w http.ResponseWriter, r *http.
 }
 
 type aliasRequest struct {
-	Name    string `json:"name"`
-	Address string `json:"address"`
+	Name    string                      `json:"name"`
+	Address blockchain.BlockchainAddress `json:"address"`
 }
 
 type aliasResponse struct {
-	Name    string `json:"name"`
-	Address string `json:"address"`
+	Name    string                      `json:"name"`
+	Address blockchain.BlockchainAddress `json:"address"`
 }
 
 type aliasesResponse struct {

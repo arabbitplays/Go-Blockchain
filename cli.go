@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 
+	"example.com/blockchainApp/blockchain"
 	"example.com/blockchainApp/client"
 	"example.com/blockchainApp/node"
 )
@@ -88,7 +89,7 @@ func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int, s
 	case nodeFull:
 		n = node.NewNodeWithPrimary(dataDir, nodeID, "", seedNode)
 	case nodeMiner:
-		n = node.NewNodeWithPrimary(dataDir, nodeID, miningAddress, seedNode)
+		n = node.NewNodeWithPrimary(dataDir, nodeID, blockchain.BlockchainAddress(miningAddress), seedNode)
 	}
 
 	go n.Run()

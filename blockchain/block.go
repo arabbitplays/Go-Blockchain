@@ -26,7 +26,7 @@ func newBlock(transactions []*Transaction, prevBlockHash []byte, height int, pow
 	return block
 }
 
-func (bc *Blockchain) newGenesisBlock(address string) *Block {
+func (bc *Blockchain) newGenesisBlock(address BlockchainAddress) *Block {
 	coinbase := bc.NewCoinbaseTX(address, genesisCoinbaseData)
 	return newBlock([]*Transaction{coinbase}, []byte{}, 0, bc.options.POWDifficulty)
 }

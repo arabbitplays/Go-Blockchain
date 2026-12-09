@@ -8,7 +8,7 @@ import (
 )
 
 type Options struct {
-	GenesisAddress          string
+	GenesisAddress          BlockchainAddress
 	POWDifficulty           int
 	BlockSubsidy            int
 	MinTransactionsPerBlock int
@@ -19,7 +19,7 @@ const blockchainOptionsKey = "bc"
 
 func NewDefaultOptions() Options {
 	options := Options{
-		GenesisAddress:          "154DM8ef4YhkRndvSkZkhQP3MuWTodpv95",
+		GenesisAddress:          BlockchainAddress("154DM8ef4YhkRndvSkZkhQP3MuWTodpv95"),
 		POWDifficulty:           20,
 		BlockSubsidy:            10,
 		MinTransactionsPerBlock: 1,

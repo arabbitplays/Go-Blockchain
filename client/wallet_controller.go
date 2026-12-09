@@ -1,6 +1,10 @@
 package client
 
-import "net/http"
+import (
+	"net/http"
+
+	"example.com/blockchainApp/blockchain"
+)
 
 // WalletController exposes wallet operations.
 type WalletController struct {
@@ -22,21 +26,21 @@ func (controller *WalletController) createWallet(w http.ResponseWriter, r *http.
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, addressResponse{Address: string(address)})
+	writeJSON(w, http.StatusCreated, addressResponse{Address: address})
 }
 
 func (controller *WalletController) listAddresses(w http.ResponseWriter, r *http.Request) {
 	addresses := controller.service.List()
 	if addresses == nil {
-		addresses = []string{}
+		addresses = []blockchain.BlockchainAddress{}
 	}
 	writeJSON(w, http.StatusOK, addressesResponse{Addresses: addresses})
 }
 
 type addressResponse struct {
-	Address string `json:"address"`
+	Address blockchain.BlockchainAddress `json:"address"`
 }
 
 type addressesResponse struct {
-	Addresses []string `json:"addresses"`
+	Addresses []blockchain.BlockchainAddress `json:"addresses"`
 }

@@ -28,7 +28,7 @@ type Node struct {
 	nodeID        string
 	server        *network.Server
 	KnownNodes    sync.ConcurrentSlice[string]
-	miningAddress string
+	miningAddress blockchain.BlockchainAddress
 
 	ledger *blockchain.Ledger
 
@@ -37,15 +37,15 @@ type Node struct {
 	miningWorker             *MiningWorker
 }
 
-func NewNode(dataDir string, nodeID string, miningAddress string) *Node {
+func NewNode(dataDir string, nodeID string, miningAddress blockchain.BlockchainAddress) *Node {
 	return NewNodeWithPrimary(dataDir, nodeID, miningAddress, DefaultPrimaryNode)
 }
 
 // NewNodeWithPrimary creates a node that uses primaryNode as its initial peer
 // discovery seed. This keeps the default network layout stable while allowing
 // tests to run an isolated cluster on different ports.
-func NewNodeWithPrimary(dataDir string, nodeID string, miningAddress string, primaryNode string) *Node {
-	if miningAddress != "" && !blockchain.ValidateAddress(miningAddress) {
+func NewNodeWithPrimary(dataDir string, nodeID string, miningAddress blockchain.BlockchainAddress, primaryNode string) *Node {
+	if miningAddress != "" && !miningAddress.Validate() {
 		log.Panicf("Invalid mining address %q", miningAddress)
 	}
 

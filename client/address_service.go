@@ -61,7 +61,7 @@ func (service *AddressService) Get(name string) (Address, error) {
 }
 
 // Create stores a new address. It fails if the name is already in use.
-func (service *AddressService) Create(name, address string) (Address, error) {
+func (service *AddressService) Create(name string, address blockchain.BlockchainAddress) (Address, error) {
 	name, address, err := validateAddressEntry(name, address)
 	if err != nil {
 		return Address{}, err
@@ -81,7 +81,7 @@ func (service *AddressService) Create(name, address string) (Address, error) {
 }
 
 // Update replaces the address stored under name.
-func (service *AddressService) Update(name, address string) (Address, error) {
+func (service *AddressService) Update(name string, address blockchain.BlockchainAddress) (Address, error) {
 	name, address, err := validateAddressEntry(name, address)
 	if err != nil {
 		return Address{}, err
@@ -102,7 +102,7 @@ func (service *AddressService) Update(name, address string) (Address, error) {
 }
 
 // Set creates or replaces an address. It is used by the console alias command.
-func (service *AddressService) Set(name, address string) error {
+func (service *AddressService) Set(name string, address blockchain.BlockchainAddress) error {
 	name, address, err := validateAddressEntry(name, address)
 	if err != nil {
 		return err
@@ -135,28 +135,28 @@ func (service *AddressService) Delete(name string) error {
 	return nil
 }
 
-// Resolve returns the stored address for name, or name itself when it is not an
-// alias.
-func (service *AddressService) Resolve(name string) string {
+// Resolve returns the stored address for name, or parses name as a blockchain
+// address when it is not an alias.
+func (service *AddressService) Resolve(name string) blockchain.BlockchainAddress {
 	service.mu.RLock()
 	defer service.mu.RUnlock()
 
 	address := service.book.GetAddress(name)
 	if address == nil {
-		return name
+		return blockchain.BlockchainAddress(strings.TrimSpace(name))
 	}
 
 	return address.Address
 }
 
-func validateAddressEntry(name, address string) (string, string, error) {
+func validateAddressEntry(name string, address blockchain.BlockchainAddress) (string, blockchain.BlockchainAddress, error) {
 	name = strings.TrimSpace(name)
-	address = strings.TrimSpace(address)
+	address = blockchain.BlockchainAddress(strings.TrimSpace(string(address)))
 
 	if name == "" {
 		return "", "", fmt.Errorf("name is required")
 	}
-	if !blockchain.ValidateAddress(address) {
+	if !address.Validate() {
 		return "", "", fmt.Errorf("invalid address %q", address)
 	}
 

@@ -28,13 +28,13 @@ func (controller *BlockchainController) register(mux *http.ServeMux) {
 }
 
 func (controller *BlockchainController) getBalance(w http.ResponseWriter, r *http.Request) {
-	address := strings.TrimSpace(r.URL.Query().Get("address"))
+	address := blockchain.BlockchainAddress(strings.TrimSpace(r.URL.Query().Get("address")))
 	if address == "" {
 		writeError(w, http.StatusBadRequest, errors.New("address query parameter is required"))
 		return
 	}
 
-	balance, err := controller.service.Balance(address)
+	balance, err := controller.service.Balance(string(address))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
@@ -48,7 +48,7 @@ func (controller *BlockchainController) getAllBalances(w http.ResponseWriter, r 
 	balances := make([]balanceResponse, 0, len(addresses))
 
 	for _, address := range addresses {
-		balance, err := controller.service.Balance(address)
+		balance, err := controller.service.Balance(string(address))
 		if err != nil {
 			balances = append(balances, balanceResponse{Address: address, Error: err.Error()})
 			continue
@@ -122,9 +122,9 @@ type sendRequest struct {
 }
 
 type balanceResponse struct {
-	Address string `json:"address"`
-	Balance int    `json:"balance"`
-	Error   string `json:"error,omitempty"`
+	Address blockchain.BlockchainAddress `json:"address"`
+	Balance int                          `json:"balance"`
+	Error   string                       `json:"error,omitempty"`
 }
 
 type balancesResponse struct {

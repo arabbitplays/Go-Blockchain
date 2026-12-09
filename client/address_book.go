@@ -2,6 +2,7 @@ package client
 
 import (
 	"errors"
+	"example.com/blockchainApp/blockchain"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,7 +12,7 @@ import (
 
 type Address struct {
 	Name    string
-	Address string
+	Address blockchain.BlockchainAddress
 }
 
 type AddressBook struct {
@@ -37,7 +38,7 @@ func (book *AddressBook) GetAddresses() []*Address {
 	return addresses
 }
 
-func (book *AddressBook) AddNewAddress(name string, bcAddress string) error {
+func (book *AddressBook) AddNewAddress(name string, bcAddress blockchain.BlockchainAddress) error {
 	address := Address{Name: name, Address: bcAddress}
 	book.Addresses[name] = &address
 	if err := book.saveToFile(); err != nil {
@@ -50,7 +51,7 @@ func (book *AddressBook) GetAddress(name string) *Address {
 	return book.Addresses[name]
 }
 
-func (book *AddressBook) UpdateAddress(name string, bcAddress string) (bool, error) {
+func (book *AddressBook) UpdateAddress(name string, bcAddress blockchain.BlockchainAddress) (bool, error) {
 	if _, ok := book.Addresses[name]; !ok {
 		return false, nil
 	}

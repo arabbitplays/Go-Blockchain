@@ -65,8 +65,8 @@ func IsCoinbaseTX(tx *Transaction) bool {
 	return len(tx.Inputs) == 1 && tx.Inputs[0].Vout == -1
 }
 
-func (bc *Blockchain) NewCoinbaseTX(to string, data string) *Transaction {
-	if !ValidateAddress(to) {
+func (bc *Blockchain) NewCoinbaseTX(to BlockchainAddress, data string) *Transaction {
+	if !to.Validate() {
 		log.Panicf("Invalid address for coinbase transaction: %q", to)
 	}
 
@@ -80,7 +80,7 @@ func (bc *Blockchain) NewCoinbaseTX(to string, data string) *Transaction {
 		data = fmt.Sprintf("%x", randData)
 	}
 
-	publicKeyHash := GetPubKeyHashFromAddress([]byte(to))
+	publicKeyHash := to.GetPublicKeyHash()
 
 	txIn := TXInput{[]byte{}, -1, nil, []byte(data)}
 	txOut := TXOutput{bc.options.BlockSubsidy, publicKeyHash}
@@ -90,24 +90,24 @@ func (bc *Blockchain) NewCoinbaseTX(to string, data string) *Transaction {
 	return &tx
 }
 
-func NewUTXOTransaction(from *Wallet, to string, amount int, bc *Blockchain) (*Transaction, error) {
-	fromAddr := string(from.GetAddress())
-	if !ValidateAddress(fromAddr) {
-		return nil, fmt.Errorf("ERROR: Sender address is not valid")
+func NewUTXOTransaction(from *Wallet, to BlockchainAddress, amount int, bc *Blockchain) (*Transaction, error) {
+	fromAddr := from.GetAddress()
+	if !fromAddr.Validate() {
+		return nil, fmt.Errorf("sender address is not valid")
 	}
-	if !ValidateAddress(to) {
-		return nil, fmt.Errorf("ERROR: Recipient address is not valid")
+	if !to.Validate() {
+		return nil, fmt.Errorf("recipient address is not valid")
 	}
 
 	var inputs []TXInput
 	var outputs []TXOutput
 
 	utxoSet := newUTXOSet(bc)
-	publicKeyHash := GetPubKeyHashFromAddress(from.GetAddress())
+	publicKeyHash := from.GetAddress().GetPublicKeyHash()
 	acc, spendableOutputs, _ := utxoSet.findSpendableOutputs(publicKeyHash, amount)
 
 	if acc < amount {
-		msg := fmt.Sprintf("Balance %d of account '%s' is not enough to create transaction with amount %d", acc, from, amount)
+		msg := fmt.Sprintf("balance %d of account %q is not enough to create transaction with amount %d", acc, fromAddr, amount)
 		return nil, errors.New(msg)
 	}
 
