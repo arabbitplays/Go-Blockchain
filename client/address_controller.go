@@ -1,4 +1,4 @@
-package blockchain_client
+package client
 
 import (
 	"errors"

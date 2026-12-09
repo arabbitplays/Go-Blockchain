@@ -1,4 +1,4 @@
-package blockchain_network
+package node
 
 import (
 	"encoding/hex"
@@ -41,13 +41,13 @@ func (node *Node) HandleTransactionCommand(data []byte) error {
 
 	fmt.Printf("Received transaction %s\n", hex.EncodeToString(transaction.ID))
 
-	if node.ledger.Blockchain.VerifyTransaction(transaction) == false {
+	if !node.ledger.Blockchain.VerifyTransaction(transaction) {
 		return fmt.Errorf("Invalid transaction %s", hex.EncodeToString(transaction.ID))
 	}
 
 	node.transactionTransitWorker.Confirm(transaction.ID)
 
-	if node.ledger.MemoryPool.Contains(transaction.ID) == false {
+	if !node.ledger.MemoryPool.Contains(transaction.ID) {
 		node.ledger.MemoryPool.Add(transaction)
 		node.BroadcastTransaction(transaction, []string{payload.AddrFrom})
 	}

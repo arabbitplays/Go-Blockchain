@@ -76,7 +76,7 @@ func (repo *WalletRepo) loadFromFile() error {
 	return nil
 }
 
-func (repo WalletRepo) saveToFile() {
+func (repo *WalletRepo) saveToFile() {
 	gob.Register(elliptic.P256())
 	content, err := util.GobEncode(repo)
 	if err != nil {
@@ -89,7 +89,7 @@ func (repo WalletRepo) saveToFile() {
 	}
 }
 
-func (repo WalletRepo) Destroy() {
+func (repo *WalletRepo) Destroy() {
 	walletFile := walletFilePath(repo.dataDir, repo.nodeID)
 	os.Remove(walletFile)
 }

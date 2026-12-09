@@ -18,7 +18,7 @@ func (bc *Blockchain) verifyNextBlock(block *Block) bool {
 	// TODO remove this once proper sidechain checking is implemented
 	// validation of transactions uses UTXO and prevTX that are found starting from the current tip
 	tipHash, _ := bc.tip()
-	if bytes.Equal(tipHash, prevBlock.Hash) == false {
+	if !bytes.Equal(tipHash, prevBlock.Hash) {
 		return false
 	}
 
@@ -38,7 +38,7 @@ func (bc *Blockchain) VerifyProofOfWork(block *Block) bool {
 //   - the signatures are valid
 func (bc *Blockchain) VerifyTransactionsForBlock(transactions []*Transaction) bool {
 	for _, tx := range transactions {
-		if bc.VerifyTransaction(tx) == false {
+		if !bc.VerifyTransaction(tx) {
 			return false
 		}
 	}

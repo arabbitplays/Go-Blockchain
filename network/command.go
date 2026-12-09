@@ -1,7 +1,5 @@
 package network
 
-import "fmt"
-
 const commandLength = 12
 
 func commandToBytes(cmd string) [commandLength]byte {
@@ -23,5 +21,5 @@ func bytesToCommand(bytes []byte) string {
 		}
 	}
 
-	return fmt.Sprintf("%s", command)
+	return string(command)
 }

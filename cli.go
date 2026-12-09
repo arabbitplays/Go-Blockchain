@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"log"
 
-	"example.com/blockchainApp/blockchain_client"
-	"example.com/blockchainApp/blockchain_network"
+	"example.com/blockchainApp/client"
+	"example.com/blockchainApp/node"
 )
 
 const dataDir = "./data"
 
 const (
-	nodeFull  = blockchain_network.NodeTypeFull
-	nodeMiner = blockchain_network.NodeTypeMiner
+	nodeFull  = node.NodeTypeFull
+	nodeMiner = node.NodeTypeMiner
 
 	apiCLI  = "cli"
 	apiREST = "rest"
@@ -38,10 +38,10 @@ func (cli *CLI) printUsage() {
 func (cli *CLI) Dispatch(args []string) {
 	flags := flag.NewFlagSet("blockchainApp", flag.ContinueOnError)
 	nodeID := flags.String("nodeID", "oschdi", "Node ID and P2P port")
-	node := flags.String("node", nodeFull, "Node type: full or miner")
+	nodeType := flags.String("node", nodeFull, "Node type: full or miner")
 	api := flags.String("api", apiCLI, "Interface: cli or rest")
 	restPort := flags.Int("restPort", 8080, "REST API port")
-	seedNode := flags.String("seedNode", blockchain_network.DefaultPrimaryNode, "Initial peer discovery address")
+	seedNode := flags.String("seedNode", node.DefaultPrimaryNode, "Initial peer discovery address")
 	miningAddress := flags.String("miningAddress", "", "Address that receives mining rewards (required for -node miner)")
 
 	if err := flags.Parse(args); err != nil {
@@ -55,8 +55,8 @@ func (cli *CLI) Dispatch(args []string) {
 		return
 	}
 
-	if *node != nodeFull && *node != nodeMiner {
-		fmt.Printf("invalid -node %q: expected %q or %q\n", *node, nodeFull, nodeMiner)
+	if *nodeType != nodeFull && *nodeType != nodeMiner {
+		fmt.Printf("invalid -node %q: expected %q or %q\n", *nodeType, nodeFull, nodeMiner)
 		cli.printUsage()
 		return
 	}
@@ -73,31 +73,33 @@ func (cli *CLI) Dispatch(args []string) {
 		return
 	}
 
-	if *node == nodeMiner && *miningAddress == "" {
+	if *nodeType == nodeMiner && *miningAddress == "" {
 		fmt.Println("-miningAddress is required when -node miner is set")
 		cli.printUsage()
 		return
 	}
 
-	cli.run(*node, *api, *miningAddress, *nodeID, *restPort, *seedNode)
+	cli.run(*nodeType, *api, *miningAddress, *nodeID, *restPort, *seedNode)
 }
 
 func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int, seedNode string) {
-	var node *blockchain_network.Node
-	if nodeType == nodeFull {
-		node = blockchain_network.NewNodeWithPrimary(dataDir, nodeID, "", seedNode)
-	} else if nodeType == nodeMiner {
-		node = blockchain_network.NewNodeWithPrimary(dataDir, nodeID, miningAddress, seedNode)
+	var n *node.Node
+	switch nodeType {
+	case nodeFull:
+		n = node.NewNodeWithPrimary(dataDir, nodeID, "", seedNode)
+	case nodeMiner:
+		n = node.NewNodeWithPrimary(dataDir, nodeID, miningAddress, seedNode)
 	}
 
-	go node.Run()
+	go n.Run()
 
-	services := blockchain_client.NewServices(dataDir, nodeID, node)
-	if api == apiCLI {
-		cli := blockchain_client.NewCLI(services)
-		cli.Run()
-	} else if api == apiREST {
-		server := blockchain_client.NewRESTServer(services, fmt.Sprintf(":%d", restPort))
+	services := client.NewServices(dataDir, nodeID, n)
+	switch api {
+	case apiCLI:
+		console := client.NewCLI(services)
+		console.Run()
+	case apiREST:
+		server := client.NewRESTServer(services, fmt.Sprintf(":%d", restPort))
 		log.Fatal(server.Run())
 	}
 }

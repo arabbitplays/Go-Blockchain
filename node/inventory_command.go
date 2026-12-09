@@ -1,4 +1,4 @@
-package blockchain_network
+package node
 
 import (
 	"fmt"
@@ -61,7 +61,7 @@ func filterOutKnownBlocks(bc *blockchain.Blockchain, block_hashes [][]byte) [][]
 func filterOutKnownTransactions(memPool *blockchain.MemoryPool, transactionIDs [][]byte) [][]byte {
 	var unknownTransactions [][]byte
 	for _, id := range transactionIDs {
-		if memPool.Contains(id) == false {
+		if !memPool.Contains(id) {
 			unknownTransactions = append(unknownTransactions, id)
 		}
 	}
@@ -70,7 +70,7 @@ func filterOutKnownTransactions(memPool *blockchain.MemoryPool, transactionIDs [
 
 func (node *Node) BroadcastBlock(block *blockchain.Block, addrBlacklist []string) {
 	for _, address := range node.NodeAddresses() {
-		if address != node.server.Address && slices.Contains(addrBlacklist, address) == false {
+		if address != node.server.Address && !slices.Contains(addrBlacklist, address) {
 			node.SendInventoryCommand(address, itemTypeBlock, [][]byte{block.Hash})
 		}
 	}
@@ -78,7 +78,7 @@ func (node *Node) BroadcastBlock(block *blockchain.Block, addrBlacklist []string
 
 func (node *Node) BroadcastTransaction(tx *blockchain.Transaction, addrBlacklist []string) {
 	for _, address := range node.NodeAddresses() {
-		if address != node.server.Address && slices.Contains(addrBlacklist, address) == false {
+		if address != node.server.Address && !slices.Contains(addrBlacklist, address) {
 			node.SendInventoryCommand(address, itemTypeTransaction, [][]byte{tx.ID})
 		}
 	}

@@ -18,7 +18,7 @@ const (
 
 func CreateFromGenesis(dataDir string, nodeID string) (*Blockchain, error) {
 	genesisDBFilePath := genesisDBFilePath(dataDir)
-	if dbExists(genesisDBFilePath) == false {
+	if !dbExists(genesisDBFilePath) {
 		return nil, fmt.Errorf("%s: %w", genesisDBFilePath, ErrGenesisNotFound)
 	}
 

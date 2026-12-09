@@ -1,25 +1,25 @@
-package blockchain_client
+package client
 
 import (
 	"fmt"
 
 	"example.com/blockchainApp/blockchain"
-	"example.com/blockchainApp/blockchain_network"
+	"example.com/blockchainApp/node"
 )
 
 type BlockchainService struct {
 	dataDir   string
 	nodeID    string
 	ledger    *blockchain.Ledger
-	node      *blockchain_network.Node
+	node      *node.Node
 	addresses *AddressService
 }
 
-func NewBlockchainService(dataDir string, nodeID string, node *blockchain_network.Node) *BlockchainService {
+func NewBlockchainService(dataDir string, nodeID string, node *node.Node) *BlockchainService {
 	return newBlockchainService(dataDir, nodeID, node, NewAddressService(dataDir, nodeID))
 }
 
-func newBlockchainService(dataDir string, nodeID string, node *blockchain_network.Node, addresses *AddressService) *BlockchainService {
+func newBlockchainService(dataDir string, nodeID string, node *node.Node, addresses *AddressService) *BlockchainService {
 	return &BlockchainService{
 		dataDir:   dataDir,
 		nodeID:    nodeID,

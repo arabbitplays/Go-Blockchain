@@ -1,22 +1,22 @@
-package blockchain_client
+package client
 
 import (
-	"example.com/blockchainApp/blockchain_network"
+	"example.com/blockchainApp/node"
 )
 
 // NodeService exposes information about the running node.
 type NodeService struct {
-	node *blockchain_network.Node
+	node *node.Node
 }
 
-func NewNodeService(node *blockchain_network.Node) *NodeService {
+func NewNodeService(node *node.Node) *NodeService {
 	return &NodeService{node: node}
 }
 
 // GetType returns the node type: full or miner.
 func (service *NodeService) GetType() string {
 	if service.node == nil {
-		return blockchain_network.NodeTypeFull
+		return node.NodeTypeFull
 	}
 
 	return service.node.Type()

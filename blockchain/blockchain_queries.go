@@ -91,7 +91,7 @@ func (bc *Blockchain) findUTXO() []utxo {
 				utxos = append(utxos, utxo)
 			}
 
-			if IsCoinbaseTX(tx) == false {
+			if !IsCoinbaseTX(tx) {
 				for _, in := range tx.Inputs {
 					inTxID := hex.EncodeToString(in.TxID)
 					spentTXOs[inTxID] = append(spentTXOs[inTxID], in.Vout)

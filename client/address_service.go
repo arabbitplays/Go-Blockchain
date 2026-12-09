@@ -1,4 +1,4 @@
-package blockchain_client
+package client
 
 import (
 	"errors"
@@ -21,10 +21,12 @@ type AddressService struct {
 	book *AddressBook
 }
 
-func NewAddressService(dataDir, nodeID string) *AddressService {
-	return &AddressService{
-		book: NewAddressBook(dataDir, nodeID),
+func NewAddressService(dataDir, nodeID string) (*AddressService, error) {
+	book, err := NewAddressBook(dataDir)
+	if err != nil {
+		return nil, err
 	}
+	return &AddressService{book: book}, nil
 }
 
 // List returns all stored addresses sorted by name.
@@ -72,7 +74,9 @@ func (service *AddressService) Create(name, address string) (Address, error) {
 		return Address{}, ErrAddressExists
 	}
 
-	service.book.AddNewAddress(name, address)
+	if err := service.book.AddNewAddress(name, address); err != nil {
+		return Address{}, err
+	}
 	return Address{Name: name, Address: address}, nil
 }
 
@@ -86,7 +90,11 @@ func (service *AddressService) Update(name, address string) (Address, error) {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 
-	if !service.book.UpdateAddress(name, address) {
+	updated, err := service.book.UpdateAddress(name, address)
+	if err != nil {
+		return Address{}, err
+	}
+	if !updated {
 		return Address{}, ErrAddressNotFound
 	}
 
@@ -103,8 +111,7 @@ func (service *AddressService) Set(name, address string) error {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 
-	service.book.AddNewAddress(name, address)
-	return nil
+	return service.book.AddNewAddress(name, address)
 }
 
 // Delete removes the address stored under name.
@@ -117,7 +124,11 @@ func (service *AddressService) Delete(name string) error {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 
-	if !service.book.DeleteAddress(name) {
+	deleted, err := service.book.DeleteAddress(name)
+	if err != nil {
+		return err
+	}
+	if !deleted {
 		return ErrAddressNotFound
 	}
 

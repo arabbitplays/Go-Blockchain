@@ -36,7 +36,7 @@ const blocksBucket = "blocks"
 
 func Open(dataDir string, nodeID string) (*Blockchain, error) {
 	dbFile := dbFilePath(dataDir, nodeID)
-	if dbExists(dbFile) == false {
+	if !dbExists(dbFile) {
 		return nil, fmt.Errorf("%s: %w", dbFile, ErrBlockchainNotFound)
 	}
 
@@ -93,7 +93,7 @@ func Open(dataDir string, nodeID string) (*Blockchain, error) {
 }
 
 func (bc *Blockchain) MineBlock(transactions []*Transaction) (*Block, error) {
-	if bc.VerifyTransactionsForBlock(transactions) == false {
+	if !bc.VerifyTransactionsForBlock(transactions) {
 		return nil, fmt.Errorf("Invalid transactions for mining a block")
 	}
 

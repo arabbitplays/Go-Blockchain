@@ -1,4 +1,4 @@
-package blockchain_client
+package client
 
 import (
 	"bufio"
@@ -55,7 +55,7 @@ func (cli *CLI) Run() {
 }
 
 func (cli *CLI) Dispatch(args []string) {
-	if cli.validateArgs(args) == false {
+	if !cli.validateArgs(args) {
 		return
 	}
 
@@ -186,7 +186,7 @@ func (cli *CLI) getAllBalances() {
 }
 
 func (cli *CLI) createWallet() {
-	fmt.Printf("Your new address: %s", cli.services.Blockchain.CreateWallet())
+	fmt.Printf("Your new address: %s\n", cli.services.Blockchain.CreateWallet())
 }
 
 func (cli *CLI) addAlias(name string, address string) {

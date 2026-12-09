@@ -65,7 +65,6 @@ func (server *Server) Listen() {
 			continue
 		}
 
-		defer conn.Close()
 		go server.handleConnection(conn)
 	}
 }
@@ -103,6 +102,8 @@ func (server *Server) sendData(address string, data []byte) error {
 }
 
 func (server *Server) handleConnection(conn net.Conn) {
+	defer conn.Close()
+
 	request, err := readBounded(conn, maxBodyBytes)
 	if err != nil {
 		fmt.Printf("malformed incoming request: %v", err)
@@ -110,7 +111,7 @@ func (server *Server) handleConnection(conn net.Conn) {
 	}
 
 	if len(request) < commandLength {
-		log.Printf("malformer incoming request: invalid command format, expected length %d, got %d", commandLength, len(request))
+		log.Printf("malformed incoming request: invalid command format, expected length %d, got %d", commandLength, len(request))
 		return
 	}
 
@@ -131,8 +132,8 @@ func (server *Server) handleConnection(conn net.Conn) {
 		}
 	}
 
-	if registered == false {
-		log.Printf("[%s] no handler registered for command '%s'", conn.RemoteAddr(), command)
+	if !registered {
+		log.Printf("[%s] no handler registered for command %q", conn.RemoteAddr(), command)
 	}
 }
 

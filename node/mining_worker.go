@@ -1,4 +1,4 @@
-package blockchain_network
+package node
 
 import (
 	"log"

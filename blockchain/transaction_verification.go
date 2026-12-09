@@ -10,7 +10,7 @@ import (
 
 func (bc *Blockchain) VerifyTransaction(tx *Transaction) bool {
 	referencedTransactions := bc.findReferencedTransactions(tx)
-	if tx.verify(referencedTransactions) == false {
+	if !tx.verify(referencedTransactions) {
 		return false
 	}
 
@@ -24,7 +24,7 @@ func (bc *Blockchain) VerifyTransaction(tx *Transaction) bool {
 
 func (tx *Transaction) verify(prevTXs map[string]Transaction) bool {
 	recomputedHash := tx.hash()
-	if bytes.Equal(tx.ID, recomputedHash) == false {
+	if !bytes.Equal(tx.ID, recomputedHash) {
 		return false
 	}
 
@@ -89,7 +89,7 @@ func (tx *Transaction) verifySignature(prevTXs map[string]Transaction) bool {
 
 		rawPubKey := ecdsa.PublicKey{Curve: curve, X: &x, Y: &y}
 
-		if ecdsa.Verify(&rawPubKey, txCopy.ID, &r, &s) == false {
+		if !ecdsa.Verify(&rawPubKey, txCopy.ID, &r, &s) {
 			return false
 		}
 	}
@@ -100,7 +100,7 @@ func (tx *Transaction) verifySignature(prevTXs map[string]Transaction) bool {
 // checks, that all the inputs of a tx are in the utxo set
 func verifyTransactionInputsAreUTXO(tx *Transaction, utxoSet *utxoSet) bool {
 	for _, in := range tx.Inputs {
-		if utxoSet.contains(in.TxID, in.Vout) == false {
+		if !utxoSet.contains(in.TxID, in.Vout) {
 			return false
 		}
 	}

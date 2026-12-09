@@ -1,7 +1,7 @@
-package blockchain_client
+package client
 
 import (
-	"example.com/blockchainApp/blockchain_network"
+	"example.com/blockchainApp/node"
 )
 
 // Services groups the services exposed through the console and REST API.
@@ -11,12 +11,15 @@ type Services struct {
 	Nodes      *NodeService
 }
 
-func NewServices(dataDir string, nodeID string, node *blockchain_network.Node) *Services {
-	addresses := NewAddressService(dataDir, nodeID)
+func NewServices(dataDir string, nodeID string, node *node.Node) (*Services, error) {
+	addresses, err := NewAddressService(dataDir, nodeID)
+	if err != nil {
+		return nil, err
+	}
 
 	return &Services{
 		Blockchain: newBlockchainService(dataDir, nodeID, node, addresses),
 		Addresses:  addresses,
 		Nodes:      NewNodeService(node),
-	}
+	}, nil
 }
