@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"log"
 )
 
 type Transaction struct {
@@ -65,29 +64,30 @@ func IsCoinbaseTX(tx *Transaction) bool {
 	return len(tx.Inputs) == 1 && tx.Inputs[0].Vout == -1
 }
 
-func (bc *Blockchain) NewCoinbaseTX(to BlockchainAddress, data string) *Transaction {
+func (bc *Blockchain) NewCoinbaseTX(to BlockchainAddress, data string) (*Transaction, error) {
 	if !to.Validate() {
-		log.Panicf("Invalid address for coinbase transaction: %q", to)
+		return nil, fmt.Errorf("invalid coinbase address %q", to)
 	}
 
 	if data == "" {
 		randData := make([]byte, 20)
-		_, err := rand.Read(randData)
-		if err != nil {
-			log.Panic(err)
+		if _, err := rand.Read(randData); err != nil {
+			return nil, fmt.Errorf("generate coinbase data: %w", err)
 		}
-
 		data = fmt.Sprintf("%x", randData)
 	}
 
 	publicKeyHash := to.GetPublicKeyHash()
+	if publicKeyHash == nil {
+		return nil, fmt.Errorf("invalid coinbase address %q", to)
+	}
 
 	txIn := TXInput{[]byte{}, -1, nil, []byte(data)}
 	txOut := TXOutput{bc.options.BlockSubsidy, publicKeyHash}
 	tx := Transaction{nil, []TXInput{txIn}, []TXOutput{txOut}}
 	tx.ID = tx.hash()
 
-	return &tx
+	return &tx, nil
 }
 
 func NewUTXOTransaction(from *Wallet, to BlockchainAddress, amount int, bc *Blockchain) (*Transaction, error) {
@@ -104,7 +104,13 @@ func NewUTXOTransaction(from *Wallet, to BlockchainAddress, amount int, bc *Bloc
 
 	utxoSet := newUTXOSet(bc)
 	publicKeyHash := from.GetAddress().GetPublicKeyHash()
-	acc, spendableOutputs, _ := utxoSet.findSpendableOutputs(publicKeyHash, amount)
+	if publicKeyHash == nil {
+		return nil, fmt.Errorf("sender address is not valid")
+	}
+	acc, spendableOutputs, err := utxoSet.findSpendableOutputs(publicKeyHash, amount)
+	if err != nil {
+		return nil, fmt.Errorf("find spendable outputs: %w", err)
+	}
 
 	if acc < amount {
 		msg := fmt.Sprintf("balance %d of account %q is not enough to create transaction with amount %d", acc, fromAddr, amount)
@@ -112,7 +118,10 @@ func NewUTXOTransaction(from *Wallet, to BlockchainAddress, amount int, bc *Bloc
 	}
 
 	for txIDHex, outIndices := range spendableOutputs {
-		txID, _ := hex.DecodeString(txIDHex)
+		txID, err := hex.DecodeString(txIDHex)
+		if err != nil {
+			return nil, fmt.Errorf("decode transaction id %q: %w", txIDHex, err)
+		}
 
 		for _, outIdx := range outIndices {
 			in := TXInput{txID, outIdx, nil, from.PublicKey}
@@ -130,29 +139,42 @@ func NewUTXOTransaction(from *Wallet, to BlockchainAddress, amount int, bc *Bloc
 	}
 
 	tx := Transaction{nil, inputs, outputs}
-	bc.signTransaction(from.PrivateKey, &tx)
+	if err := bc.signTransaction(from.PrivateKey, &tx); err != nil {
+		return nil, err
+	}
 	tx.ID = tx.hash()
 
 	return &tx, nil
 }
 
-func (tx *Transaction) sign(privateKey ecdsa.PrivateKey, prevTXs map[string]Transaction) {
+func (tx *Transaction) sign(privateKey ecdsa.PrivateKey, prevTXs map[string]Transaction) error {
 	if IsCoinbaseTX(tx) {
-		return
+		return nil
 	}
 
 	txCopy := tx.trimmedCopy()
 
 	for inIdx, inCopy := range txCopy.Inputs {
-		prevTX := prevTXs[hex.EncodeToString(inCopy.TxID)]
+		prevTX, ok := prevTXs[hex.EncodeToString(inCopy.TxID)]
+		if !ok {
+			return fmt.Errorf("referenced transaction %x not found", inCopy.TxID)
+		}
+		if inCopy.Vout < 0 || inCopy.Vout >= len(prevTX.Outputs) {
+			return fmt.Errorf("referenced output %x:%d not found", inCopy.TxID, inCopy.Vout)
+		}
 
 		txCopy.Inputs[inIdx].PubKey = prevTX.Outputs[inCopy.Vout].PubKeyHash
 		txCopy.ID = txCopy.hash()
 		txCopy.Inputs[inIdx].PubKey = nil
 
-		r, s, _ := ecdsa.Sign(rand.Reader, &privateKey, txCopy.ID)
+		r, s, err := ecdsa.Sign(rand.Reader, &privateKey, txCopy.ID)
+		if err != nil {
+			return fmt.Errorf("sign transaction input %d: %w", inIdx, err)
+		}
 		tx.Inputs[inIdx].Signature = EncodeSignature(r, s)
 	}
+
+	return nil
 }
 
 func (tx *Transaction) trimmedCopy() *Transaction {

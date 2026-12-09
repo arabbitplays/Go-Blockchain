@@ -49,7 +49,10 @@ func (worker *MiningWorker) mineTransactionsInMemPool() (*blockchain.Block, erro
 		return nil, nil
 	}
 
-	cbtx := worker.ledger.Blockchain.NewCoinbaseTX(worker.miningAddress, "")
+	cbtx, err := worker.ledger.Blockchain.NewCoinbaseTX(worker.miningAddress, "")
+	if err != nil {
+		return nil, err
+	}
 	transactions = append(transactions, cbtx)
 	newBlock, err := worker.ledger.Blockchain.MineBlock(transactions)
 	if err != nil {

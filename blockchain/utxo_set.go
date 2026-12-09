@@ -27,9 +27,12 @@ func (u *utxoSet) reindex() error {
 	db := u.blockchain.db
 	bucketName := []byte(utxoBucket)
 
-	utxos := u.blockchain.findUTXO()
+	utxos, err := u.blockchain.findUTXO()
+	if err != nil {
+		return err
+	}
 
-	err := db.Update(func(tx *bolt.Tx) error {
+	err = db.Update(func(tx *bolt.Tx) error {
 		if err := tx.DeleteBucket(bucketName); err != nil && err != bolt.ErrBucketNotFound {
 			return err
 		}

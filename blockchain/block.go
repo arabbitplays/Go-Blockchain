@@ -1,6 +1,7 @@
 package blockchain
 
 import (
+	"crypto/sha256"
 	"time"
 )
 
@@ -26,9 +27,12 @@ func newBlock(transactions []*Transaction, prevBlockHash []byte, height int, pow
 	return block
 }
 
-func (bc *Blockchain) newGenesisBlock(address BlockchainAddress) *Block {
-	coinbase := bc.NewCoinbaseTX(address, genesisCoinbaseData)
-	return newBlock([]*Transaction{coinbase}, []byte{}, 0, bc.options.POWDifficulty)
+func (bc *Blockchain) newGenesisBlock(address BlockchainAddress) (*Block, error) {
+	coinbase, err := bc.NewCoinbaseTX(address, genesisCoinbaseData)
+	if err != nil {
+		return nil, err
+	}
+	return newBlock([]*Transaction{coinbase}, []byte{}, 0, bc.options.POWDifficulty), nil
 }
 
 func (block *Block) hashTransactions() []byte {
@@ -37,7 +41,12 @@ func (block *Block) hashTransactions() []byte {
 		transactions = append(transactions, tx.hashableData())
 	}
 
-	merkleTree := newMerkleTree(transactions)
+	merkleTree, err := newMerkleTree(transactions)
+	if err != nil {
+		// An empty block should not exist, but keep hashing deterministic.
+		empty := sha256.Sum256(nil)
+		return empty[:]
+	}
 
 	return merkleTree.root.data
 }

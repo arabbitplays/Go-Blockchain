@@ -1,6 +1,7 @@
 package blockchain
 
 import (
+	"fmt"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -54,19 +55,23 @@ type Wallet struct {
 	PublicKey  []byte
 }
 
-func NewWallet() *Wallet {
-	private, public := newKeyPair()
-	wallet := Wallet{private, public}
-
-	return &wallet
+func NewWallet() (*Wallet, error) {
+	private, public, err := newKeyPair()
+	if err != nil {
+		return nil, err
+	}
+	return &Wallet{PrivateKey: private, PublicKey: public}, nil
 }
 
-func newKeyPair() (ecdsa.PrivateKey, []byte) {
+func newKeyPair() (ecdsa.PrivateKey, []byte, error) {
 	curve := elliptic.P256()
-	private, _ := ecdsa.GenerateKey(curve, rand.Reader)
+	private, err := ecdsa.GenerateKey(curve, rand.Reader)
+	if err != nil {
+		return ecdsa.PrivateKey{}, nil, fmt.Errorf("generate key pair: %w", err)
+	}
 	pubKey := EncodePublicKey(private.PublicKey.X, private.PublicKey.Y)
 
-	return *private, pubKey
+	return *private, pubKey, nil
 }
 
 func (address BlockchainAddress) GetPublicKeyHash() []byte {

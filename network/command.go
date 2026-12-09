@@ -1,15 +1,20 @@
 package network
 
+import "fmt"
+
 const commandLength = 12
 
-func commandToBytes(cmd string) [commandLength]byte {
+func commandToBytes(cmd string) ([commandLength]byte, error) {
 	var bytes [commandLength]byte
+	if len(cmd) > commandLength {
+		return bytes, fmt.Errorf("command %q exceeds maximum length %d", cmd, commandLength)
+	}
 
 	for i, c := range cmd {
 		bytes[i] = byte(c)
 	}
 
-	return bytes
+	return bytes, nil
 }
 
 func bytesToCommand(bytes []byte) string {

@@ -40,7 +40,10 @@ func (repo *WalletRepository) GetAddresses() []BlockchainAddress {
 }
 
 func (repo *WalletRepository) CreateNewWallet() (*Wallet, error) {
-	wallet := NewWallet()
+	wallet, err := NewWallet()
+	if err != nil {
+		return nil, err
+	}
 	address := wallet.GetAddress()
 
 	repo.Wallets[address] = wallet

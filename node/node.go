@@ -37,22 +37,25 @@ type Node struct {
 	miningWorker             *MiningWorker
 }
 
-func NewNode(dataDir string, nodeID string, miningAddress blockchain.BlockchainAddress) *Node {
+func NewNode(dataDir string, nodeID string, miningAddress blockchain.BlockchainAddress) (*Node, error) {
 	return NewNodeWithPrimary(dataDir, nodeID, miningAddress, DefaultPrimaryNode)
 }
 
 // NewNodeWithPrimary creates a node that uses primaryNode as its initial peer
 // discovery seed. This keeps the default network layout stable while allowing
 // tests to run an isolated cluster on different ports.
-func NewNodeWithPrimary(dataDir string, nodeID string, miningAddress blockchain.BlockchainAddress, primaryNode string) *Node {
+func NewNodeWithPrimary(dataDir string, nodeID string, miningAddress blockchain.BlockchainAddress, primaryNode string) (*Node, error) {
 	if miningAddress != "" && !miningAddress.Validate() {
-		log.Panicf("Invalid mining address %q", miningAddress)
+		return nil, fmt.Errorf("invalid mining address %q", miningAddress)
 	}
 
 	nodeAddress := fmt.Sprintf("localhost:%s", nodeID)
 	server := network.NewServer(nodeAddress, connectionTimeout)
 
-	bc := OpenOrCreateBlockchain(dataDir, nodeID)
+	bc, err := OpenOrCreateBlockchain(dataDir, nodeID)
+	if err != nil {
+		return nil, err
+	}
 	ledger := blockchain.NewLedger(bc)
 
 	node := Node{
@@ -83,55 +86,64 @@ func NewNodeWithPrimary(dataDir string, nodeID string, miningAddress blockchain.
 	server.RegisterHandler(blockCmd, node.HandleBlockCommand)
 	server.RegisterHandler(transactionCmd, node.HandleTransactionCommand)
 
-	return &node
+	return &node, nil
 }
 
-func OpenOrCreateBlockchain(dataDir string, nodeID string) *blockchain.Blockchain {
+func OpenOrCreateBlockchain(dataDir string, nodeID string) (*blockchain.Blockchain, error) {
 	bc, err := blockchain.Open(dataDir, nodeID)
 	if err == nil {
-		return bc
+		return bc, nil
 	}
 
 	log.Printf("blockchain open failed for %s: %v", nodeID, err)
 	switch {
 	case errors.Is(err, bolt.ErrTimeout):
-		log.Panicf("blockchain db is locked for %s: %v", nodeID, err)
+		return nil, fmt.Errorf("blockchain db is locked for %s: %w", nodeID, err)
 	case errors.Is(err, fs.ErrPermission):
-		log.Panicf("blockchain db permission error for %s: %v", nodeID, err)
+		return nil, fmt.Errorf("blockchain db permission error for %s: %w", nodeID, err)
 	case errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT):
-		log.Panicf("blockchain db storage error for %s: %v", nodeID, err)
+		return nil, fmt.Errorf("blockchain db storage error for %s: %w", nodeID, err)
 	case errors.Is(err, blockchain.ErrBlockchainNotFound):
 		// fall through to creation
 	default:
 		// likely corrupted/incomplete DB: quarantine and recreate
-		blockchain.Quarantine(dataDir, nodeID)
+		if qErr := blockchain.Quarantine(dataDir, nodeID); qErr != nil {
+			return nil, fmt.Errorf("quarantine blockchain db for %s: %w", nodeID, qErr)
+		}
 	}
 
 	bc, err = blockchain.CreateFromGenesis(dataDir, nodeID)
 	if err == nil {
-		log.Printf("Created a new blockchain for node ID %s from genesis DB\n", nodeID)
-		return bc
+		log.Printf("Created a new blockchain for node ID %s from genesis DB", nodeID)
+		return bc, nil
 	}
 	if !errors.Is(err, blockchain.ErrGenesisNotFound) {
 		log.Printf("failed to create blockchain from genesis for %s: %v", nodeID, err)
 		// A failed genesis copy can leave a partial DB at the target path.
-		blockchain.Destroy(dataDir, nodeID)
+		if destroyErr := blockchain.Destroy(dataDir, nodeID); destroyErr != nil {
+			log.Printf("failed to remove partial blockchain db for %s: %v", nodeID, destroyErr)
+		}
 	}
 
 	opt := blockchain.NewDefaultOptions()
 	bc, err = blockchain.Create(dataDir, nodeID, opt)
-	if err == nil {
-		bc.StoreAsGenesisDB(dataDir, nodeID)
-		log.Printf("Created a new blockchain for node ID %s\n", nodeID)
-		return bc
+	if err != nil {
+		return nil, err
 	}
-	log.Panic(err)
-	return nil
+	if storeErr := bc.StoreAsGenesisDB(dataDir, nodeID); storeErr != nil {
+		log.Printf("failed to store genesis DB for %s: %v", nodeID, storeErr)
+	}
+	log.Printf("Created a new blockchain for node ID %s", nodeID)
+	return bc, nil
 }
 
 func (node *Node) Run() {
 	node.server.Start()
-	defer node.Close()
+	defer func() {
+		if err := node.Close(); err != nil {
+			log.Printf("close node: %v", err)
+		}
+	}()
 
 	go node.blockTransitWorker.Run()
 	go node.transactionTransitWorker.Run()
@@ -146,9 +158,9 @@ func (node *Node) Run() {
 	node.server.Listen()
 }
 
-func (node *Node) Close() {
+func (node *Node) Close() error {
 	node.server.Stop()
-	node.ledger.Blockchain.Close()
+	return node.ledger.Blockchain.Close()
 }
 
 func (node *Node) Ledger() *blockchain.Ledger {

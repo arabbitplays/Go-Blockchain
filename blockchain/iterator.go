@@ -1,7 +1,7 @@
 package blockchain
 
 import (
-	"log"
+	"fmt"
 
 	"example.com/blockchainApp/util"
 	"github.com/boltdb/bolt"
@@ -17,23 +17,33 @@ func (bc *Blockchain) Iterator() *Iterator {
 	return &Iterator{tipHash, bc.db}
 }
 
-func (iter *Iterator) Next() *Block {
+func (iter *Iterator) Next() (*Block, error) {
+	if len(iter.currentHash) == 0 {
+		return nil, ErrBlockNotFound
+	}
+
 	var block *Block
-
-	_ = iter.db.View(func(tx *bolt.Tx) error {
+	err := iter.db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(blocksBucket))
+		if b == nil {
+			return fmt.Errorf("%s: %w", blocksBucket, ErrBucketNotFound)
+		}
 		encodedBlock := b.Get(iter.currentHash)
-
-		var err error
-		block, err = util.GobDecode[Block](encodedBlock)
-		if err != nil {
-			log.Panic(err)
+		if len(encodedBlock) == 0 {
+			return fmt.Errorf("%x: %w", iter.currentHash, ErrBlockNotFound)
 		}
 
+		decoded, err := util.GobDecode[Block](encodedBlock)
+		if err != nil {
+			return err
+		}
+		block = decoded
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
 
 	iter.currentHash = block.PrevBlockHash
-
-	return block
+	return block, nil
 }

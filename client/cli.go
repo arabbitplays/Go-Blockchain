@@ -230,7 +230,12 @@ func (cli *CLI) listNodes() {
 }
 
 func (cli *CLI) printChain() {
-	for _, chainBlock := range cli.services.Blockchain.Blocks() {
+	chainBlocks, err := cli.services.Blockchain.Blocks()
+	if err != nil {
+		log.Printf("printchain: %v", err)
+		return
+	}
+	for _, chainBlock := range chainBlocks {
 		block := chainBlock.Block
 
 		fmt.Printf("Prev. hash: %x\n", block.PrevBlockHash)

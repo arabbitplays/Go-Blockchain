@@ -61,7 +61,11 @@ func (controller *BlockchainController) getAllBalances(w http.ResponseWriter, r 
 }
 
 func (controller *BlockchainController) printChain(w http.ResponseWriter, r *http.Request) {
-	chainBlocks := controller.service.Blocks()
+	chainBlocks, err := controller.service.Blocks()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
 	blocks := make([]blockResponse, 0, len(chainBlocks))
 
 	for _, chainBlock := range chainBlocks {

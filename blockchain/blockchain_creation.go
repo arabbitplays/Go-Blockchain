@@ -2,7 +2,6 @@ package blockchain
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -18,17 +17,24 @@ const (
 
 func CreateFromGenesis(dataDir string, nodeID string) (*Blockchain, error) {
 	genesisDBFilePath := genesisDBFilePath(dataDir)
-	if !dbExists(genesisDBFilePath) {
+	exists, err := dbExists(genesisDBFilePath)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
 		return nil, fmt.Errorf("%s: %w", genesisDBFilePath, ErrGenesisNotFound)
 	}
 
 	dbFile := dbFilePath(dataDir, nodeID)
-	if dbExists(dbFile) {
+	exists, err = dbExists(dbFile)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
 		return nil, fmt.Errorf("%s: %w", dbFile, ErrBlockchainExists)
 	}
 
-	_, err := util.CopyFile(genesisDBFilePath, dbFile)
-	if err != nil {
+	if _, err := util.CopyFile(genesisDBFilePath, dbFile); err != nil {
 		return nil, err
 	}
 	return Open(dataDir, nodeID)
@@ -36,7 +42,11 @@ func CreateFromGenesis(dataDir string, nodeID string) (*Blockchain, error) {
 
 func Create(dataDir string, nodeID string, options Options) (*Blockchain, error) {
 	dbFile := dbFilePath(dataDir, nodeID)
-	if dbExists(dbFile) {
+	exists, err := dbExists(dbFile)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
 		return nil, fmt.Errorf("%s: %w", dbFile, ErrBlockchainExists)
 	}
 
@@ -48,7 +58,11 @@ func Create(dataDir string, nodeID string, options Options) (*Blockchain, error)
 	var tip []byte
 
 	bc := Blockchain{db: db, options: options}
-	genesis := bc.newGenesisBlock(options.GenesisAddress)
+	genesis, err := bc.newGenesisBlock(options.GenesisAddress)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
 
 	err = db.Update(func(tx *bolt.Tx) error {
 		b, err := tx.CreateBucket([]byte(blocksBucket))
@@ -92,28 +106,35 @@ func Create(dataDir string, nodeID string, options Options) (*Blockchain, error)
 	return &bc, nil
 }
 
-func (bc *Blockchain) StoreAsGenesisDB(dataDir string, nodeID string) {
-	if _, copyErr := util.CopyFile(dbFilePath(dataDir, nodeID), genesisDBFilePath(dataDir)); copyErr != nil {
-		log.Printf("Failed to create genesis DB: %v", copyErr)
-	} else {
-		log.Println("Created a genesis DB")
+func (bc *Blockchain) StoreAsGenesisDB(dataDir string, nodeID string) error {
+	if _, err := util.CopyFile(dbFilePath(dataDir, nodeID), genesisDBFilePath(dataDir)); err != nil {
+		return fmt.Errorf("create genesis DB: %w", err)
 	}
+	return nil
 }
 
-func Quarantine(dataDir string, nodeID string) {
+func Quarantine(dataDir string, nodeID string) error {
 	dbFile := dbFilePath(dataDir, nodeID)
-	if dbExists(dbFile) {
-		backup := dbFile + ".corrupt-" + time.Now().Format("20060102T150405")
-		if renameErr := os.Rename(dbFile, backup); renameErr != nil {
-			log.Panicf("failed to quarantine corrupted blockchain db %s: %v", dbFile, renameErr)
-		}
-		log.Printf("Quarantined corrupted blockchain db to %s", backup)
+	exists, err := dbExists(dbFile)
+	if err != nil {
+		return err
 	}
+	if !exists {
+		return nil
+	}
+	backup := dbFile + ".corrupt-" + time.Now().Format("20060102T150405")
+	if err := os.Rename(dbFile, backup); err != nil {
+		return fmt.Errorf("quarantine corrupted blockchain db %s: %w", dbFile, err)
+	}
+	return nil
 }
 
-func Destroy(dataDir string, nodeID string) {
+func Destroy(dataDir string, nodeID string) error {
 	filename := dbFilePath(dataDir, nodeID)
-	os.Remove(filename)
+	if err := os.Remove(filename); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 func dbFilePath(dataDir string, nodeID string) string {
@@ -125,9 +146,13 @@ func genesisDBFilePath(dataDir string) string {
 	return filepath.Join(dataDir, GenesisDBFile)
 }
 
-func dbExists(dbFile string) bool {
-	if _, err := os.Stat(dbFile); os.IsNotExist(err) {
-		return false
+func dbExists(dbFile string) (bool, error) {
+	_, err := os.Stat(dbFile)
+	if err == nil {
+		return true, nil
 	}
-	return true
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return false, err
 }

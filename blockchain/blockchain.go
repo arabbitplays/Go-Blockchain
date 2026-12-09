@@ -36,7 +36,11 @@ const blocksBucket = "blocks"
 
 func Open(dataDir string, nodeID string) (*Blockchain, error) {
 	dbFile := dbFilePath(dataDir, nodeID)
-	if !dbExists(dbFile) {
+	exists, err := dbExists(dbFile)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
 		return nil, fmt.Errorf("%s: %w", dbFile, ErrBlockchainNotFound)
 	}
 
@@ -130,13 +134,13 @@ func (bc *Blockchain) putBlock(tx *bolt.Tx, newBlock *Block) (bool, error) {
 	return false, nil
 }
 
-func (bc *Blockchain) Close() {
-	bc.db.Close()
+func (bc *Blockchain) Close() error {
+	return bc.db.Close()
 }
 
-func (bc *Blockchain) signTransaction(privateKey ecdsa.PrivateKey, tx *Transaction) {
+func (bc *Blockchain) signTransaction(privateKey ecdsa.PrivateKey, tx *Transaction) error {
 	referencedTransactions := bc.findReferencedTransactions(tx)
-	tx.sign(privateKey, referencedTransactions)
+	return tx.sign(privateKey, referencedTransactions)
 }
 
 // tip returns a consistent snapshot of the current chain tip. The returned

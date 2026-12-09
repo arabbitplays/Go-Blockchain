@@ -69,12 +69,15 @@ type ChainBlock struct {
 	ProofOfWorkValid bool
 }
 
-func (service *BlockchainService) Blocks() []ChainBlock {
+func (service *BlockchainService) Blocks() ([]ChainBlock, error) {
 	var blocks []ChainBlock
 	iter := service.ledger.Blockchain.Iterator()
 
 	for {
-		block := iter.Next()
+		block, err := iter.Next()
+		if err != nil {
+			return nil, err
+		}
 		blocks = append(blocks, ChainBlock{
 			Block:            block,
 			ProofOfWorkValid: service.ledger.Blockchain.VerifyProofOfWork(block),
@@ -85,7 +88,7 @@ func (service *BlockchainService) Blocks() []ChainBlock {
 		}
 	}
 
-	return blocks
+	return blocks, nil
 }
 
 func (service *BlockchainService) ReindexUTXO() error {

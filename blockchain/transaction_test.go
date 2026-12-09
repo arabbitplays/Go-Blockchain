@@ -11,10 +11,16 @@ import (
 // gob encoding. This test advances the global gob registry and checks that a
 // transaction hash does not change.
 func TestTransactionHashStableAcrossGobRegistration(t *testing.T) {
-	wallet := NewWallet()
+	wallet, err := NewWallet()
+	if err != nil {
+		t.Fatalf("NewWallet: %v", err)
+	}
 	options := NewDefaultOptions()
 	bc := &Blockchain{options: options}
-	tx := bc.NewCoinbaseTX(wallet.GetAddress(), "fixed coinbase data")
+	tx, err := bc.NewCoinbaseTX(wallet.GetAddress(), "fixed coinbase data")
+	if err != nil {
+		t.Fatalf("NewCoinbaseTX: %v", err)
+	}
 	before := tx.hash()
 
 	var buffer bytes.Buffer
@@ -33,7 +39,10 @@ func TestTransactionHashStableAcrossGobRegistration(t *testing.T) {
 }
 
 func TestVerifyMissingReferencedTransaction(t *testing.T) {
-	wallet := NewWallet()
+	wallet, err := NewWallet()
+	if err != nil {
+		t.Fatalf("NewWallet: %v", err)
+	}
 	missingID := bytes.Repeat([]byte{0x01}, 32)
 
 	input := TXInput{

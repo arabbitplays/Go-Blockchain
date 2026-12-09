@@ -7,7 +7,10 @@ import (
 )
 
 func TestBlockchainAddressValidateRejectsInvalidCharacters(t *testing.T) {
-	wallet := NewWallet()
+	wallet, err := NewWallet()
+	if err != nil {
+		t.Fatalf("NewWallet: %v", err)
+	}
 	address := wallet.GetAddress()
 
 	if !address.Validate() {

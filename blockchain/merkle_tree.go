@@ -1,6 +1,9 @@
 package blockchain
 
-import "crypto/sha256"
+import (
+	"crypto/sha256"
+	"errors"
+)
 
 type MerkleTree struct {
 	root *MerkleNode
@@ -23,9 +26,9 @@ func newMerkleLeafNode(data []byte) *MerkleNode {
 	return &MerkleNode{nil, nil, hash[:]}
 }
 
-func newMerkleTree(data [][]byte) *MerkleTree {
+func newMerkleTree(data [][]byte) (*MerkleTree, error) {
 	if len(data) == 0 {
-		return nil
+		return nil, errors.New("cannot create merkle tree with no data")
 	}
 
 	if len(data) > 1 && len(data)%2 != 0 {
@@ -38,11 +41,10 @@ func newMerkleTree(data [][]byte) *MerkleTree {
 		nodes = append(nodes, leafNode)
 	}
 
-	for {
-		if len(nodes) == 1 {
-			break
+	for len(nodes) > 1 {
+		if len(nodes)%2 != 0 {
+			nodes = append(nodes, nodes[len(nodes)-1])
 		}
-
 		var newNodes []*MerkleNode
 		for i := 0; i < len(nodes); i += 2 {
 			newNode := newMerkleNode(nodes[i], nodes[i+1])
@@ -51,6 +53,5 @@ func newMerkleTree(data [][]byte) *MerkleTree {
 		nodes = newNodes
 	}
 
-	tree := MerkleTree{nodes[0]}
-	return &tree
+	return &MerkleTree{root: nodes[0]}, nil
 }

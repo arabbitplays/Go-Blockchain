@@ -84,12 +84,18 @@ func (cli *CLI) Dispatch(args []string) {
 }
 
 func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int, seedNode string) {
-	var n *node.Node
+	var (
+		n   *node.Node
+		err error
+	)
 	switch nodeType {
 	case nodeFull:
-		n = node.NewNodeWithPrimary(dataDir, nodeID, "", seedNode)
+		n, err = node.NewNodeWithPrimary(dataDir, nodeID, "", seedNode)
 	case nodeMiner:
-		n = node.NewNodeWithPrimary(dataDir, nodeID, blockchain.BlockchainAddress(miningAddress), seedNode)
+		n, err = node.NewNodeWithPrimary(dataDir, nodeID, blockchain.BlockchainAddress(miningAddress), seedNode)
+	}
+	if err != nil {
+		log.Fatalf("failed to initialize node: %v", err)
 	}
 
 	go n.Run()

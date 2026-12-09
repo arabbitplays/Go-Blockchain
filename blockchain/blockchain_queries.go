@@ -49,12 +49,15 @@ func (bc *Blockchain) GetHeight() int {
 	return height
 }
 
-func (bc *Blockchain) GetBlockHashes() [][]byte {
+func (bc *Blockchain) GetBlockHashes() ([][]byte, error) {
 	var hashes [][]byte
 
 	iterator := bc.Iterator()
 	for {
-		block := iterator.Next()
+		block, err := iterator.Next()
+		if err != nil {
+			return nil, err
+		}
 		hashes = append(hashes, block.Hash)
 
 		if len(block.PrevBlockHash) == 0 {
@@ -62,17 +65,20 @@ func (bc *Blockchain) GetBlockHashes() [][]byte {
 		}
 	}
 
-	return hashes
+	return hashes, nil
 }
 
-func (bc *Blockchain) findUTXO() []utxo {
+func (bc *Blockchain) findUTXO() ([]utxo, error) {
 	iter := bc.Iterator()
 
 	var utxos []utxo
 	spentTXOs := make(map[string][]int)
 
 	for {
-		block := iter.Next()
+		block, err := iter.Next()
+		if err != nil {
+			return nil, err
+		}
 
 		for _, tx := range block.Transactions {
 			txID := hex.EncodeToString(tx.ID)
@@ -104,7 +110,7 @@ func (bc *Blockchain) findUTXO() []utxo {
 		}
 	}
 
-	return utxos
+	return utxos, nil
 }
 
 func (bc *Blockchain) findReferencedTransactions(tx *Transaction) map[string]Transaction {
@@ -126,7 +132,10 @@ func (bc *Blockchain) findTransaction(ID []byte) (Transaction, error) {
 	iter := bc.Iterator()
 
 	for {
-		block := iter.Next()
+		block, err := iter.Next()
+		if err != nil {
+			return Transaction{}, err
+		}
 
 		for _, tx := range block.Transactions {
 			if bytes.Equal(tx.ID, ID) {
@@ -139,5 +148,5 @@ func (bc *Blockchain) findTransaction(ID []byte) (Transaction, error) {
 		}
 	}
 
-	return Transaction{}, errors.New("Transaction is not found")
+	return Transaction{}, errors.New("transaction not found")
 }

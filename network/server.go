@@ -74,7 +74,10 @@ func (server *Server) Stop() {
 }
 
 func (server *Server) SendCommand(address string, request *Request) error {
-	cmdBytes := commandToBytes(request.Command)
+	cmdBytes, err := commandToBytes(request.Command)
+	if err != nil {
+		return err
+	}
 	encodedData, err := util.GobEncode(request.Data)
 	if err != nil {
 		return err
@@ -82,9 +85,7 @@ func (server *Server) SendCommand(address string, request *Request) error {
 
 	requestBytes := append(cmdBytes[:], encodedData...)
 	log.Printf("Sending command %s to %s", request.Command, address)
-	err = server.sendData(address, requestBytes)
-
-	return err
+	return server.sendData(address, requestBytes)
 }
 
 func (server *Server) sendData(address string, data []byte) error {
