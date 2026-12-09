@@ -93,7 +93,11 @@ func (cli *CLI) run(nodeType, api, miningAddress, nodeID string, restPort int, s
 
 	go n.Run()
 
-	services := client.NewServices(dataDir, nodeID, n)
+	services, err := client.NewServices(dataDir, nodeID, n)
+	if err != nil {
+		log.Fatalf("failed to initialize services: %v", err)
+	}
+
 	switch api {
 	case apiCLI:
 		console := client.NewCLI(services)

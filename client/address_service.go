@@ -21,7 +21,7 @@ type AddressService struct {
 	book *AddressBook
 }
 
-func NewAddressService(dataDir, nodeID string) (*AddressService, error) {
+func NewAddressService(dataDir string) (*AddressService, error) {
 	book, err := NewAddressBook(dataDir)
 	if err != nil {
 		return nil, err

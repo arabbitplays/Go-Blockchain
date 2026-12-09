@@ -3,15 +3,15 @@ package blockchain
 import (
 	"crypto/elliptic"
 	"encoding/gob"
+	"errors"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 
 	"example.com/blockchainApp/util"
 )
 
-type WalletRepo struct {
+type WalletRepository struct {
 	dataDir string
 	nodeID  string
 	Wallets map[string]*Wallet
@@ -23,73 +23,82 @@ func walletFilePath(dataDir, nodeID string) string {
 	return filepath.Join(dataDir, fmt.Sprintf(walletFile, nodeID))
 }
 
-func NewWalletRepo(dataDir, nodeID string) *WalletRepo {
-	repo := WalletRepo{dataDir: dataDir, nodeID: nodeID, Wallets: make(map[string]*Wallet)}
-	repo.loadFromFile()
-	return &repo
+func NewWalletRepository(dataDir, nodeID string) (*WalletRepository, error) {
+	repo := &WalletRepository{dataDir: dataDir, nodeID: nodeID, Wallets: make(map[string]*Wallet)}
+	if err := repo.loadFromFile(); err != nil {
+		return nil, fmt.Errorf("load wallets: %w", err)
+	}
+	return repo, nil
 }
 
-func (repo *WalletRepo) GetAddresses() []string {
-	var addresses []string
+func (repo *WalletRepository) GetAddresses() []string {
+	addresses := make([]string, 0, len(repo.Wallets))
 	for address := range repo.Wallets {
 		addresses = append(addresses, address)
 	}
 	return addresses
 }
 
-func (repo *WalletRepo) CreateNewWallet() *Wallet {
+func (repo *WalletRepository) CreateNewWallet() (*Wallet, error) {
 	wallet := NewWallet()
-	address := fmt.Sprintf("%s", wallet.GetAddress())
+	address := string(wallet.GetAddress())
 
 	repo.Wallets[address] = wallet
-	repo.saveToFile()
+	if err := repo.saveToFile(); err != nil {
+		return nil, fmt.Errorf("save wallets: %w", err)
+	}
 
-	return wallet
+	return wallet, nil
 }
 
-func (repo *WalletRepo) GetWallet(address string) (*Wallet, bool) {
-	if repo.Wallets[address] == nil {
+func (repo *WalletRepository) GetWallet(address string) (*Wallet, bool) {
+	wallet := repo.Wallets[address]
+	if wallet == nil {
 		return nil, false
 	}
-	return repo.Wallets[address], true
+	return wallet, true
 }
 
-func (repo *WalletRepo) loadFromFile() error {
+func (repo *WalletRepository) loadFromFile() error {
 	walletFile := walletFilePath(repo.dataDir, repo.nodeID)
-	if _, err := os.Stat(walletFile); os.IsNotExist(err) {
+	fileContent, err := os.ReadFile(walletFile)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return err
 	}
 
-	fileContent, err := os.ReadFile(walletFile)
-	if err != nil {
-		log.Panic(err)
-	}
-
 	gob.Register(elliptic.P256())
-	loadedRepo, err := util.GobDecode[WalletRepo](fileContent)
+	loadedRepo, err := util.GobDecode[WalletRepository](fileContent)
 	if err != nil {
-		log.Panic(err)
+		return err
 	}
 
-	repo.Wallets = loadedRepo.Wallets
-
+	if loadedRepo.Wallets != nil {
+		repo.Wallets = loadedRepo.Wallets
+	}
 	return nil
 }
 
-func (repo *WalletRepo) saveToFile() {
+func (repo *WalletRepository) saveToFile() error {
 	gob.Register(elliptic.P256())
 	content, err := util.GobEncode(repo)
 	if err != nil {
-		log.Panic(err)
+		return err
 	}
 
 	walletFile := walletFilePath(repo.dataDir, repo.nodeID)
 	if err := os.WriteFile(walletFile, content, 0644); err != nil {
-		log.Panic(err)
+		return err
 	}
+	return nil
 }
 
-func (repo *WalletRepo) Destroy() {
+func (repo *WalletRepository) Destroy() error {
 	walletFile := walletFilePath(repo.dataDir, repo.nodeID)
-	os.Remove(walletFile)
+	if err := os.Remove(walletFile); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }

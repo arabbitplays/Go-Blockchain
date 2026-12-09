@@ -174,7 +174,9 @@ func (cli *CLI) getBalance(address string) {
 }
 
 func (cli *CLI) getAllBalances() {
-	for _, address := range cli.services.Blockchain.Addresses() {
+	addresses := cli.services.Wallets.List()
+
+	for _, address := range addresses {
 		balance, err := cli.services.Blockchain.Balance(address)
 		if err != nil {
 			fmt.Printf("Could not get balance of '%s': %v\n", address, err)
@@ -186,7 +188,12 @@ func (cli *CLI) getAllBalances() {
 }
 
 func (cli *CLI) createWallet() {
-	fmt.Printf("Your new address: %s\n", cli.services.Blockchain.CreateWallet())
+	address, err := cli.services.Wallets.Create()
+	if err != nil {
+		log.Printf("createwallet: %v", err)
+		return
+	}
+	fmt.Printf("Your new address: %s\n", address)
 }
 
 func (cli *CLI) addAlias(name string, address string) {
@@ -199,7 +206,7 @@ func (cli *CLI) addAlias(name string, address string) {
 }
 
 func (cli *CLI) listAddresses() {
-	addresses := cli.services.Blockchain.Addresses()
+	addresses := cli.services.Wallets.List()
 	if len(addresses) == 0 {
 		fmt.Println("No addresses found")
 	}

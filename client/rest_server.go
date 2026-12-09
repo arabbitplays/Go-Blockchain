@@ -23,7 +23,8 @@ func NewRESTServer(services *Services, address string) *RESTServer {
 		address: address,
 		mux:     http.NewServeMux(),
 		controllers: []restController{
-			NewBlockchainController(services.Blockchain),
+			NewBlockchainController(services.Blockchain, services.Wallets),
+			NewWalletController(services.Wallets),
 			NewAddressController(services.Addresses),
 			NewNodeController(services.Nodes),
 		},

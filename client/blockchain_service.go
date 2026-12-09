@@ -1,6 +1,7 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 
 	"example.com/blockchainApp/blockchain"
@@ -13,19 +14,31 @@ type BlockchainService struct {
 	ledger    *blockchain.Ledger
 	node      *node.Node
 	addresses *AddressService
+	wallets   *WalletService
 }
 
-func NewBlockchainService(dataDir string, nodeID string, node *node.Node) *BlockchainService {
-	return newBlockchainService(dataDir, nodeID, node, NewAddressService(dataDir, nodeID))
+func NewBlockchainService(dataDir string, nodeID string, node *node.Node) (*BlockchainService, error) {
+	addresses, err := NewAddressService(dataDir)
+	if err != nil {
+		return nil, err
+	}
+
+	wallets, err := NewWalletService(dataDir, nodeID, addresses)
+	if err != nil {
+		return nil, err
+	}
+
+	return newBlockchainService(dataDir, nodeID, node, addresses, wallets), nil
 }
 
-func newBlockchainService(dataDir string, nodeID string, node *node.Node, addresses *AddressService) *BlockchainService {
+func newBlockchainService(dataDir string, nodeID string, node *node.Node, addresses *AddressService, wallets *WalletService) *BlockchainService {
 	return &BlockchainService{
 		dataDir:   dataDir,
 		nodeID:    nodeID,
 		ledger:    node.Ledger(),
 		node:      node,
 		addresses: addresses,
+		wallets:   wallets,
 	}
 }
 
@@ -48,30 +61,6 @@ func (service *BlockchainService) Balance(address string) (int, error) {
 	}
 
 	return balance, nil
-}
-
-func (service *BlockchainService) Addresses() []string {
-	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
-	return walletRepo.GetAddresses()
-}
-
-func (service *BlockchainService) CreateWallet() string {
-	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
-	wallet := walletRepo.CreateNewWallet()
-
-	return string(wallet.GetAddress())
-}
-
-// HasWallet reports whether address or its alias belongs to this node's wallet.
-func (service *BlockchainService) HasWallet(address string) bool {
-	resolved := service.addresses.Resolve(address)
-	for _, walletAddress := range service.Addresses() {
-		if walletAddress == resolved {
-			return true
-		}
-	}
-
-	return false
 }
 
 // ChainBlock pairs a block with its proof-of-work result for display.
@@ -111,11 +100,14 @@ func (service *BlockchainService) Send(from string, to string, amount int) error
 	from = service.addresses.Resolve(from)
 	to = service.addresses.Resolve(to)
 
-	walletRepo := blockchain.NewWalletRepo(service.dataDir, service.nodeID)
-	wallet, found := walletRepo.GetWallet(from)
-	if !found {
-		return fmt.Errorf("Address '%s' is not a wallet on this node", from)
+	wallet, err := service.wallets.get(from)
+	if err != nil {
+		if errors.Is(err, ErrWalletNotFound) {
+			return fmt.Errorf("address %q is not a wallet on this node", from)
+		}
+		return fmt.Errorf("fetching wallet: %v", err)
 	}
+
 	tx, err := blockchain.NewUTXOTransaction(wallet, to, amount, service.ledger.Blockchain)
 	if err != nil {
 		return err

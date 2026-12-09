@@ -9,38 +9,22 @@ import (
 	"example.com/blockchainApp/blockchain"
 )
 
-// BlockchainController exposes wallet, balance, chain, and transaction
-// operations.
+// BlockchainController exposes blockchain query and transaction operations.
 type BlockchainController struct {
-	service *BlockchainService
+	service       *BlockchainService
+	walletService *WalletService
 }
 
-func NewBlockchainController(service *BlockchainService) *BlockchainController {
-	return &BlockchainController{service: service}
+func NewBlockchainController(service *BlockchainService, walletService *WalletService) *BlockchainController {
+	return &BlockchainController{service: service, walletService: walletService}
 }
 
 func (controller *BlockchainController) register(mux *http.ServeMux) {
-	mux.HandleFunc("POST /wallet", controller.createWallet)
-	mux.HandleFunc("GET /addresses", controller.listAddresses)
 	mux.HandleFunc("GET /balance", controller.getBalance)
 	mux.HandleFunc("GET /balances", controller.getAllBalances)
 	mux.HandleFunc("GET /chain", controller.printChain)
 	mux.HandleFunc("POST /reindex", controller.reindexUTXO)
 	mux.HandleFunc("POST /transactions", controller.send)
-}
-
-func (controller *BlockchainController) createWallet(w http.ResponseWriter, r *http.Request) {
-	address := controller.service.CreateWallet()
-	writeJSON(w, http.StatusCreated, addressResponse{Address: address})
-}
-
-func (controller *BlockchainController) listAddresses(w http.ResponseWriter, r *http.Request) {
-	addresses := controller.service.Addresses()
-	if addresses == nil {
-		addresses = []string{}
-	}
-
-	writeJSON(w, http.StatusOK, addressesResponse{Addresses: addresses})
 }
 
 func (controller *BlockchainController) getBalance(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +44,7 @@ func (controller *BlockchainController) getBalance(w http.ResponseWriter, r *htt
 }
 
 func (controller *BlockchainController) getAllBalances(w http.ResponseWriter, r *http.Request) {
-	addresses := controller.service.Addresses()
+	addresses := controller.walletService.List()
 	balances := make([]balanceResponse, 0, len(addresses))
 
 	for _, address := range addresses {
@@ -113,7 +97,12 @@ func (controller *BlockchainController) send(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusBadRequest, errors.New("amount must be greater than zero"))
 		return
 	}
-	if !controller.service.HasWallet(from) {
+	hasWallet, err := controller.walletService.Has(from)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if !hasWallet {
 		writeError(w, http.StatusBadRequest, errors.New("from address is not a known wallet address or alias"))
 		return
 	}
@@ -130,14 +119,6 @@ type sendRequest struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
 	Amount int    `json:"amount"`
-}
-
-type addressResponse struct {
-	Address string `json:"address"`
-}
-
-type addressesResponse struct {
-	Addresses []string `json:"addresses"`
 }
 
 type balanceResponse struct {

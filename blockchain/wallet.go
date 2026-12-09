@@ -20,6 +20,8 @@ import (
 // left-padded to this size before concatenating/splitting them.
 const coordinateSize = 32
 
+type BlockchainAddress string
+
 // padToSize returns the big-endian bytes of v left-padded with zeros to size.
 func padToSize(v *big.Int, size int) []byte {
 	b := v.Bytes()
