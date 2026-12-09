@@ -107,7 +107,7 @@ func (server *Server) handleConnection(conn net.Conn) {
 
 	request, err := readBounded(conn, maxBodyBytes)
 	if err != nil {
-		fmt.Printf("malformed incoming request: %v", err)
+		log.Printf("[%s] malformed incoming request: %v", conn.RemoteAddr(), err)
 		return
 	}
 
@@ -124,6 +124,7 @@ func (server *Server) handleConnection(conn net.Conn) {
 	handler, ok := server.handlers[command]
 	if !ok {
 		log.Printf("[%s] no handler registered for command %q", conn.RemoteAddr(), command)
+		return
 	}
 
 	log.Printf("[%s] received command %s", conn.RemoteAddr(), command)

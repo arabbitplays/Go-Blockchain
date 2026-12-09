@@ -16,6 +16,7 @@ type MiningWorker struct {
 	ledger *blockchain.Ledger
 
 	blockBroadcastCommand BlockBroadcastCommand
+	stop                  chan struct{}
 }
 
 func NewMiningWorker(secondsDelay int, miningAddress blockchain.BlockchainAddress, ledger *blockchain.Ledger, broadcastCmd BlockBroadcastCommand) *MiningWorker {
@@ -24,11 +25,15 @@ func NewMiningWorker(secondsDelay int, miningAddress blockchain.BlockchainAddres
 		miningAddress:         miningAddress,
 		ledger:                ledger,
 		blockBroadcastCommand: broadcastCmd,
+		stop:                  make(chan struct{}),
 	}
 	return &worker
 }
 
 func (worker *MiningWorker) Run() {
+	ticker := time.NewTicker(worker.delay)
+	defer ticker.Stop()
+
 	for {
 		block, err := worker.mineTransactionsInMemPool()
 		if err != nil {
@@ -39,8 +44,16 @@ func (worker *MiningWorker) Run() {
 			worker.blockBroadcastCommand(block, []string{})
 		}
 
-		time.Sleep(worker.delay)
+		select {
+		case <-worker.stop:
+			return
+		case <-ticker.C:
+		}
 	}
+}
+
+func (worker *MiningWorker) Stop() {
+	close(worker.stop)
 }
 
 func (worker *MiningWorker) mineTransactionsInMemPool() (*blockchain.Block, error) {

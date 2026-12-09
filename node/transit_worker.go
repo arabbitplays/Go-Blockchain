@@ -6,6 +6,7 @@ type TransitWorker struct {
 	delay     time.Duration
 	itemType  int
 	container *TransitContainer
+	stop      chan struct{}
 }
 
 func NewTransitWorker(secondsDelay int, itemType int, getDataCommand GetDataCommand) *TransitWorker {
@@ -13,6 +14,7 @@ func NewTransitWorker(secondsDelay int, itemType int, getDataCommand GetDataComm
 		delay:     time.Duration(secondsDelay) * time.Second,
 		itemType:  itemType,
 		container: NewTransitContainer(getDataCommand),
+		stop:      make(chan struct{}),
 	}
 }
 
@@ -29,9 +31,21 @@ func (worker *TransitWorker) Confirm(itemHash []byte) {
 }
 
 func (worker *TransitWorker) Run() {
+	ticker := time.NewTicker(worker.delay)
+	defer ticker.Stop()
+
 	for {
 		worker.container.ReinsertExpiredItems()
 		worker.container.RequestNext(worker.itemType)
-		time.Sleep(worker.delay)
+
+		select {
+		case <-worker.stop:
+			return
+		case <-ticker.C:
+		}
 	}
+}
+
+func (worker *TransitWorker) Stop() {
+	close(worker.stop)
 }

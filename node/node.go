@@ -160,6 +160,15 @@ func (node *Node) Run() {
 
 func (node *Node) Close() error {
 	node.server.Stop()
+	if node.blockTransitWorker != nil {
+		node.blockTransitWorker.Stop()
+	}
+	if node.transactionTransitWorker != nil {
+		node.transactionTransitWorker.Stop()
+	}
+	if node.miningWorker != nil {
+		node.miningWorker.Stop()
+	}
 	return node.ledger.Blockchain.Close()
 }
 
